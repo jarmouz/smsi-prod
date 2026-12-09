@@ -129,6 +129,61 @@ def toggle_user(user_id):
     return redirect(url_for("admin.users"))
 
 
+# --- Documents et preuves (3.24) : séparation des tâches, types, références -------
+@bp.route("/documents", methods=["GET", "POST"])
+@rssi_required
+def documents_settings():
+    import re
+    from app.models import DocumentCategory, DocType
+    from app.services import doc_workflow as wf
+    from app.services.audit_trail import log_event
+    f = request.form
+    if request.method == "POST":
+        action = f.get("action")
+        if action == "regles":
+            seg = f.get("segregation", "AUCUNE")
+            pattern = (f.get("evidence_pattern") or "").strip()
+            problem = wf.pattern_problem(pattern)
+            if seg not in wf.SEG_LEVELS:
+                flash("Niveau de séparation inconnu.", "danger")
+            elif problem:
+                flash("Règle de référence des preuves : " + problem, "danger")
+            else:
+                before = (wf.segregation(), wf.evidence_pattern())
+                settings_svc.set_many({wf.SEG_KEY: seg, wf.EV_PATTERN_KEY: pattern})
+                if before != (seg, pattern):
+                    log_event("settings", f"Gestion documentaire : séparation {seg}, référence des preuves {pattern}")
+                flash("Règles enregistrées.", "success")
+        elif action in ("type_ajout", "type_modif"):
+            code = re.sub(r"[^A-Z0-9]", "", (f.get("code") or "").upper())[:12]
+            label = (f.get("label") or "").strip()[:120]
+            fam = f.get("family") if f.get("family") in DocType.__members__ else "AUTRE"
+            c = db.session.get(DocumentCategory, f.get("id", type=int)) if action == "type_modif" else None
+            dup = DocumentCategory.query.filter(DocumentCategory.code == code,
+                                                DocumentCategory.id != (c.id if c else 0)).first()
+            if action == "type_modif" and c is None:
+                abort(404)
+            if not code or not label:
+                flash("Code (lettres et chiffres) et libellé obligatoires.", "danger")
+            elif dup:
+                flash(f"Le code {code} est déjà utilisé.", "danger")
+            else:
+                if c is None:
+                    c = DocumentCategory()
+                    db.session.add(c)
+                c.code, c.label, c.family = code, label, DocType(fam)
+                c.description = (f.get("description") or "").strip()[:300] or None
+                c.active = bool(f.get("active")) if action == "type_modif" else True
+                db.session.commit()
+                flash(f"Type {code} enregistré.", "success")
+        return redirect(url_for("admin.documents_settings"))
+    from app.models import Document
+    cats = wf.categories(active_only=False)
+    usage = {c.id: Document.query.filter_by(category_id=c.id).count() for c in cats}
+    return render_template("admin/documents.html", cats=cats, usage=usage, DocType=DocType, seg=wf.segregation(),
+                           seg_levels=wf.SEG_LEVELS, pattern=wf.evidence_pattern(), preview=wf.render_evidence_ref())
+
+
 # --- Paramètres (SMTP + organisation) ------------------------------------
 @bp.route("/parametres", methods=["GET"])
 @rssi_required

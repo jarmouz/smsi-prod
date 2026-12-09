@@ -63,9 +63,17 @@ def collect(user, today=None):
                                    Document.next_review_at.isnot(None), Document.next_review_at <= soon30):
         add("Documents à revoir", f"{d.ref} : {d.title}", url_for("documents.detail", doc_id=d.id),
             _due(d.next_review_at, t), d.next_review_at < t)
-    if is_rssi:
-        for d in Document.query.filter(Document.status == DocStatus.EN_REVUE):
-            add("Documents à approuver", f"{d.ref} : {d.title} (v{d.version})", url_for("documents.detail", doc_id=d.id))
+    from app.services import doc_workflow as wf
+    for d in Document.query.filter(Document.status == DocStatus.EN_REVUE):
+        url = url_for("documents.detail", doc_id=d.id)
+        if wf.needs_validation() and not d.validated_at:
+            if wf.can_validate(user, d)[0] and (d.reviewer_id == user.id or is_rssi):
+                add("Documents à valider", f"{d.ref} : {d.title} (v{d.version})", url)
+        elif wf.can_approve(user, d)[0]:
+            add("Documents à approuver", f"{d.ref} : {d.title} (v{d.version})", url)
+    for x in wf.pending_for(user):
+        add("Documents diffusés à prendre en compte", f"{x.document.ref} : {x.document.title} (v{x.version})",
+            url_for("documents.detail", doc_id=x.document_id) + "#diffusion", f"diffusé le {x.diffused_at:%d/%m/%Y}")
     for r in Risk.query.filter(Risk.owner_id == user.id):
         if r.acceptance_state in ("required", "expired", "outdated"):
             add("Risques résiduels à accepter", f"{r.ref} : {r.title} (score {r.effective_score})",

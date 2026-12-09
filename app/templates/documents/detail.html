@@ -10,10 +10,11 @@
     <div class="panel">
       <div class="panel__head"><h2>Document</h2></div>
       <div class="panel__body"><div class="meta-list">
-        <div><span>Type</span><b>{{ d.doc_type.label }}</b></div>
+        <div><span>Type</span><b>{{ d.type_label }}{% if d.category %} <span class="muted" style="font-weight:500;">({{ d.doc_type.label|lower }})</span>{% endif %}</b></div>
         <div><span>Version de travail</span><b>{{ d.version }} - {{ d.status.label }}</b></div>
         <div><span>Version en vigueur</span><b>{% if current %}{{ current.version }}, approuvée le {{ current.approved_at|d }} par {{ current.approved_by.name if current.approved_by else '-' }}{% elif d.status.value == 'APPROUVE' %}{{ d.version }} (approuvée le {{ d.approved_at|d }}, avant la mise en place du circuit){% else %}aucune{% endif %}</b></div>
         <div><span>Propriétaire</span><b>{{ d.owner.name if d.owner else '-' }}</b></div>
+        {% if d.reviewer or d.approver %}<div><span>Validation / approbation</span><b>{{ d.reviewer.name if d.reviewer else 'tout contributeur' }} / {{ d.approver.name if d.approver else 'RSSI' }}</b></div>{% endif %}
         <div><span>Prochaine revue</span><b class="{{ 'due-cell' if d.review_overdue }}">{{ d.next_review_at|d }}</b></div>
         {% if d.location %}<div><span>Emplacement</span><b><a href="{{ d.location }}" target="_blank">{{ d.location }}</a></b></div>{% endif %}
         {% if d.note %}<div><span>Note</span><b>{{ d.note }}</b></div>{% endif %}
@@ -24,15 +25,16 @@
       <div class="panel__head"><h2>Historique des versions approuvées</h2><span class="rail__badge">{{ d.versions|length }}</span></div>
       <div class="panel__body--flush"><div class="table-wrap">
         <table class="grid">
-          <thead><tr><th style="width:70px;">Version</th><th>Modifications</th><th style="width:150px;">Soumise par</th><th style="width:150px;">Approuvée</th><th style="width:100px;">Statut</th></tr></thead>
+          <thead><tr><th style="width:70px;">Version</th><th>Modifications</th><th style="width:140px;">Soumise par</th><th style="width:140px;">Validée</th><th style="width:140px;">Approuvée</th><th style="width:100px;">Statut</th></tr></thead>
           <tbody>
           {% for v in d.versions %}
             <tr><td class="mono">{{ v.version }}</td><td style="font-size:12.5px;">{{ v.change_summary or '-' }}</td>
               <td class="muted" style="font-size:12px;">{{ v.submitted_by.name if v.submitted_by else '-' }}<div>{{ v.submitted_at|d }}</div></td>
+              <td class="muted" style="font-size:12px;">{{ v.validated_by.name if v.validated_by else '-' }}<div>{{ v.validated_at|d if v.validated_at else '' }}</div></td>
               <td class="muted" style="font-size:12px;">{{ v.approved_by.name if v.approved_by else '-' }}<div>{{ v.approved_at|d }}</div></td>
               <td>{% if v.retired_at %}<span class="muted" style="font-size:11.5px;">Remplacée le {{ v.retired_at|d }}</span>{% else %}<span class="appl appl--in">En vigueur</span>{% endif %}</td></tr>
           {% else %}
-            <tr><td colspan="5" class="muted" style="padding:14px;font-size:12.5px;">Aucune version approuvée via le circuit pour l'instant.</td></tr>
+            <tr><td colspan="6" class="muted" style="padding:14px;font-size:12.5px;">Aucune version approuvée via le circuit pour l'instant.</td></tr>
           {% endfor %}
           </tbody>
         </table>
@@ -73,11 +75,13 @@
     </div>
     {% endif %}
     <div class="panel">
-      <div class="panel__head"><h2>Circuit d'approbation</h2></div>
+      <div class="panel__head"><h2>Circuit d'approbation</h2><span class="muted" style="font-size:11px;" title="{{ seg_levels[seg] }}">séparation : {{ {'AUCUNE': 'aucune', 'DEUX': '2 personnes', 'TROIS': '3 personnes'}[seg] }}</span></div>
       <div class="panel__body stack">
-        <div class="meta-inline" style="font-size:11.5px;gap:6px;">
-          {% for st, lbl in [('BROUILLON', 'Brouillon'), ('EN_REVUE', 'Soumis'), ('APPROUVE', 'Approuvé')] %}
-          <span class="appl {{ 'appl--in' if d.status.value == st else '' }}" style="{{ '' if d.status.value == st else 'opacity:.5;' }}">{{ lbl }}</span>{% if not loop.last %}<span class="muted">→</span>{% endif %}
+        {% set steps = [('BROUILLON', 'Rédaction'), ('EN_REVUE', 'Soumis')] + ([('VALIDE', 'Validé')] if seg == 'TROIS' else []) + [('APPROUVE', 'Approuvé'), ('DIFFUSE', 'Diffusé')] %}
+        {% set cur = 'DIFFUSE' if d.status.value == 'APPROUVE' and d.diffused else ('VALIDE' if d.status.value == 'EN_REVUE' and d.validated_at else d.status.value) %}
+        <div class="meta-inline" style="font-size:11.5px;gap:6px;flex-wrap:wrap;">
+          {% for st, lbl in steps %}
+          <span class="appl {{ 'appl--in' if cur == st else '' }}" style="{{ '' if cur == st else 'opacity:.5;' }}">{{ lbl }}</span>{% if not loop.last %}<span class="muted">→</span>{% endif %}
           {% endfor %}
         </div>
         {% if d.status.value == 'BROUILLON' %}
@@ -85,23 +89,37 @@
           <form method="post" action="{{ url_for('documents.submit', doc_id=d.id) }}" class="stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="field"><label>Modifications de la version {{ d.version }} *</label><textarea name="change_summary" rows="3" required placeholder="Ex. mise à jour du périmètre suite à l'ouverture du site de Sfax">{{ d.change_summary or '' }}</textarea></div>
-            <div><button class="btn btn--primary btn--sm" type="submit">Soumettre pour approbation</button></div>
+            <div><button class="btn btn--primary btn--sm" type="submit">Soumettre {{ 'pour validation' if seg == 'TROIS' else 'pour approbation' }}</button></div>
           </form>
           {% else %}<p class="muted" style="font-size:12.5px;margin:0;">Brouillon en cours de rédaction.</p>{% endif %}
         {% elif d.status.value == 'EN_REVUE' %}
           <div class="meta-list" style="font-size:12.5px;">
-            <div><span>Soumis par</span><b>{{ d.submitted_by.name if d.submitted_by else '-' }} le {{ d.submitted_at|dt }}</b></div>
+            <div><span>Rédigé et soumis par</span><b>{{ d.submitted_by.name if d.submitted_by else '-' }} le {{ d.submitted_at|dt }}</b></div>
             <div><span>Modifications</span><b>{{ d.change_summary or '-' }}</b></div>
+            {% if seg == 'TROIS' %}<div><span>Validé par</span><b>{% if d.validated_at %}{{ d.validated_by.name if d.validated_by else '-' }} le {{ d.validated_at|dt }}{% else %}<span class="due-cell">en attente{{ ' de ' + d.reviewer.name if d.reviewer }}</span>{% endif %}</b></div>{% endif %}
+            <div><span>Approbation</span><b>{{ d.approver.name if d.approver else 'RSSI' }}</b></div>
           </div>
-          {% if current_user.role.value == 'RSSI' and not current_user.is_readonly %}
-          {% if d.submitted_by_id == current_user.id %}<p class="muted" style="font-size:11.5px;margin:0;">Vous avez soumis cette version : une approbation par une autre personne est recommandée (séparation des tâches).</p>{% endif %}
+          {% if seg == 'TROIS' and not d.validated_at %}
+            {% if can_validate %}
+            <form method="post" action="{{ url_for('documents.validate', doc_id=d.id) }}" class="stack">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <div class="field"><label>Observations de validation</label><input type="text" name="comment" placeholder="Facultatif"></div>
+              <div><button class="btn btn--primary btn--sm" type="submit">Valider la version {{ d.version }}</button></div>
+            </form>
+            {% elif not current_user.is_readonly and current_user.can_edit %}<p class="muted" style="font-size:12px;margin:0;">{{ why_validate }}</p>{% endif %}
+          {% endif %}
+          {% if can_approve %}
           <form method="post" action="{{ url_for('documents.approve', doc_id=d.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--primary btn--sm" type="submit">Approuver la version {{ d.version }}</button></form>
+          {% else %}
+            <p class="muted" style="font-size:12px;margin:0;">{% if (current_user.id == d.approver_id) or (not d.approver_id and current_user.role.value == 'RSSI' and not current_user.is_readonly) %}{{ why_approve }}{% else %}En attente d'approbation par {{ d.approver.name if d.approver else 'le RSSI' }}.{% endif %}</p>
+          {% endif %}
+          {% if not current_user.is_readonly and (current_user.role.value == 'RSSI' or current_user.id in (d.reviewer_id, d.approver_id)) %}
           <form method="post" action="{{ url_for('documents.reject', doc_id=d.id) }}" class="stack">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div class="field"><label>Motif du renvoi</label><input type="text" name="comment" placeholder="Corrections demandées"></div>
             <div><button class="btn btn--ghost btn--sm" type="submit">Renvoyer en brouillon</button></div>
-          </form>
-          {% else %}<p class="muted" style="font-size:12.5px;margin:0;">En attente d'approbation par le RSSI.</p>{% endif %}
+          </form>{% endif %}
+          {% if seg == 'AUCUNE' and can_approve and d.submitted_by_id == current_user.id %}<p class="muted" style="font-size:11.5px;margin:0;">Vous avez soumis cette version : une approbation par une autre personne est recommandée (séparation des tâches, réglable en administration).</p>{% endif %}
         {% elif d.status.value == 'APPROUVE' %}
           <p style="font-size:12.5px;margin:0;">Version {{ d.version }} approuvée{% if d.approved_by %} par {{ d.approved_by.name }}{% endif %} le {{ d.approved_at|d }}.</p>
           {% if current_user.can_edit %}
@@ -120,6 +138,55 @@
         {% endif %}
       </div>
     </div>
+
+    {% set dv = d.in_force_version %}
+    {% if dv and d.status.value != 'OBSOLETE' or d.diffusions %}
+    <div class="panel" id="diffusion">
+      <div class="panel__head"><h2>Diffusion</h2>{% if dv %}<span class="rail__badge">{{ d.diffusions_of()|length }}</span><span class="muted" style="font-size:11px;">version {{ dv }}</span>{% endif %}</div>
+      <div class="panel__body stack">
+        {% if my_diffusion and not my_diffusion.acknowledged_at %}
+        <form method="post" action="{{ url_for('documents.acknowledge', doc_id=d.id) }}" class="flash flash--info" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <p style="margin:0 0 6px;">La version {{ dv }} vous a été diffusée le {{ my_diffusion.diffused_at|d }}{{ ' par ' + my_diffusion.diffused_by.name if my_diffusion.diffused_by }}.</p>
+          <button class="btn btn--primary btn--sm" type="submit">J'en ai pris connaissance</button>
+        </form>
+        {% elif my_diffusion %}<p style="font-size:12px;margin:0;" class="muted">Vous avez pris connaissance de la version {{ dv }} le {{ my_diffusion.acknowledged_at|dt }}.</p>{% endif %}
+        {% set rows = d.diffusions_of() %}
+        {% if dv and not rows and d.status.value == 'APPROUVE' %}<div class="flash flash--warning" style="margin:0;">Version approuvée non encore diffusée.</div>{% endif %}
+        {% if rows %}
+        <div class="table-wrap"><table class="grid" data-nopage>
+          <thead><tr><th>Destinataire</th><th style="width:140px;">Canal</th><th style="width:120px;">Diffusé le</th><th style="width:140px;">Prise de connaissance</th></tr></thead>
+          <tbody>{% for x in rows %}<tr>
+            <td style="font-size:12.5px;">{{ x.recipient }}{% if x.entity %} <span class="muted" style="font-size:11px;">(entité)</span>{% endif %}{% if x.note %}<div class="muted" style="font-size:11px;">{{ x.note }}</div>{% endif %}</td>
+            <td style="font-size:12px;">{{ x.channel_label }}</td>
+            <td style="font-size:12px;">{{ x.diffused_at|d }}<div class="muted" style="font-size:11px;">{{ x.diffused_by.name if x.diffused_by else '' }}</div></td>
+            <td style="font-size:12px;">{% if x.acknowledged_at %}{{ x.acknowledged_at|d }}{% elif x.entity and current_user.can_edit %}<form method="post" action="{{ url_for('documents.diffusion_received', dif_id=x.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Réception confirmée</button></form>{% else %}<span class="due-cell">en attente</span>{% endif %}</td>
+          </tr>{% endfor %}</tbody>
+        </table></div>
+        {% endif %}
+        {% set older = d.diffusions|rejectattr('version', 'equalto', dv)|list %}
+        {% if older %}<details style="font-size:12px;"><summary class="muted" style="cursor:pointer;">Diffusions des versions précédentes ({{ older|length }})</summary>
+          {% for x in older %}<div>v{{ x.version }} - {{ x.recipient }} - {{ x.channel_label }} - {{ x.diffused_at|d }}{{ ' - connaissance prise le ' ~ (x.acknowledged_at|d) if x.acknowledged_at }}</div>{% endfor %}</details>{% endif %}
+        {% if dv and d.status.value != 'OBSOLETE' and current_user.can_edit %}
+        <details {{ 'open' if not rows }}><summary class="btn btn--subtle btn--sm" style="display:inline-flex;">Diffuser la version {{ dv }}</summary>
+        <form method="post" action="{{ url_for('documents.diffuse', doc_id=d.id) }}" class="stack" style="margin-top:10px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <div class="field"><label>Personnes (notification dans l'application et par e-mail)</label>
+            <div class="picker" data-picker><div class="picker__bar"><input type="search" placeholder="Filtrer" aria-label="Filtrer les personnes"><span class="picker__count"></span></div>
+            <div class="ctrl-picker">{% for u in users if not u.is_readonly %}<label><input type="checkbox" name="users" value="{{ u.id }}"><span>{{ u.name }}</span><span class="muted" style="font-size:11px;">{{ u.job_title or u.role_label }}</span></label>{% endfor %}</div></div></div>
+          <div class="field"><label>Ou tous les comptes d'un rôle</label><div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;">{% for r in Role %}<label style="display:flex;align-items:center;gap:5px;"><input type="checkbox" name="roles" value="{{ r.value }}" style="width:auto;"> {{ r.label }}</label>{% endfor %}</div></div>
+          <div class="form-grid">
+            <div class="field"><label for="entities">Entités (une par ligne)</label><textarea id="entities" name="entities" rows="3" placeholder="Ex. Agence de Sfax&#10;Direction des opérations&#10;Prestataire d'hébergement"></textarea></div>
+            <div class="field"><label for="channel">Canal pour les entités</label><select id="channel" name="channel">{% for k, l in channels.items() if k != 'APPLICATION' %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
+          </div>
+          <div class="field"><label for="note">Message</label><input id="note" type="text" name="note" maxlength="300" placeholder="Ex. nouvelle procédure applicable au 1er janvier"></div>
+          {% if d.versions|selectattr('retired_at')|list %}<label style="display:flex;align-items:center;gap:8px;font-size:12.5px;"><input type="checkbox" name="previous" value="1" style="width:auto;"> Reprendre les destinataires de la version précédente</label>{% endif %}
+          <div><button class="btn btn--primary btn--sm" type="submit">Diffuser</button></div>
+        </form></details>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
     {{ history_panel(d) }}
   </div>
 </div>

@@ -212,6 +212,14 @@ UPGRADE_DDL = [
     "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS decision VARCHAR(24) NULL",
     "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS nonconformity_id INTEGER NULL "
     "REFERENCES nonconformities(id) ON DELETE SET NULL",
+    # Documents (3.24) : types propres, validation, approbateur désigné (diffusions, types : create_all)
+    "ALTER TABLE documents ADD COLUMN IF NOT EXISTS category_id INTEGER NULL REFERENCES document_categories(id) ON DELETE SET NULL",
+    "ALTER TABLE documents ADD COLUMN IF NOT EXISTS reviewer_id INTEGER NULL REFERENCES users(id)",
+    "ALTER TABLE documents ADD COLUMN IF NOT EXISTS approver_id INTEGER NULL REFERENCES users(id)",
+    "ALTER TABLE documents ADD COLUMN IF NOT EXISTS validated_by_id INTEGER NULL REFERENCES users(id)",
+    "ALTER TABLE documents ADD COLUMN IF NOT EXISTS validated_at TIMESTAMP NULL",
+    "ALTER TABLE document_versions ADD COLUMN IF NOT EXISTS validated_by_id INTEGER NULL REFERENCES users(id)",
+    "ALTER TABLE document_versions ADD COLUMN IF NOT EXISTS validated_at TIMESTAMP NULL",
 ]
 
 # Tables rattachées à une organisation (voir TenantMixin)

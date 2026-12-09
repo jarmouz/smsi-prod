@@ -65,7 +65,20 @@ MATRIX = [
     ("Mesures et documents", [
         ("Mettre à jour la déclaration d'applicabilité (statut des mesures)", _EDIT),
         ("Créer, modifier et soumettre un document à approbation", _EDIT),
-        ("Approuver, rejeter ou retirer un document", _RSSI),
+        ("Valider un document (séparation des tâches à trois personnes)",
+         _with(_EDIT, RSSI="Pas une version qu'il a soumise", CONTRIBUTEUR="Pas une version qu'il a soumise ; "
+               "s'il est le validateur désigné quand il y en a un", AUDITEUR="S'il est le validateur désigné",
+               LECTEUR="S'il est le validateur désigné")),
+        ("Approuver un document",
+         _with(_RSSI, RSSI="Sauf approbateur désigné ; selon la séparation des tâches, pas une version qu'il a "
+               "soumise ou validée", CONTRIBUTEUR="S'il est l'approbateur désigné", AUDITEUR="S'il est l'approbateur désigné",
+               LECTEUR="S'il est l'approbateur désigné (ex. direction)")),
+        ("Renvoyer un document en brouillon",
+         _with(_RSSI, CONTRIBUTEUR="S'il est validateur ou approbateur désigné", AUDITEUR="S'il est validateur ou "
+               "approbateur désigné", LECTEUR="S'il est validateur ou approbateur désigné")),
+        ("Rendre un document obsolète", _RSSI),
+        ("Diffuser un document approuvé et tracer sa diffusion", _EDIT),
+        ("Confirmer la prise de connaissance d'un document diffusé", _ALL),
         ("Ajouter et modifier des preuves", _EDIT),
         ("Déposer des fichiers dans l'espace documentaire et les pièces jointes", _EDIT),
     ]),
@@ -95,6 +108,7 @@ MATRIX = [
         ("Paramètres : messagerie, double authentification obligatoire, déconnexion après inactivité, "
          "non-conformité automatique des indicateurs hors cible", _RSSI),
         ("Critères de risque, référentiels actifs, rappels, assistant IA", _RSSI),
+        ("Types de documents, séparation des tâches documentaire, règle de référence des preuves", _RSSI),
         ("Journal d'activité, jetons d'API, connecteurs d'inventaire", _RSSI),
         ("Page de confiance publique : contenu et réponses aux demandes", _RSSI),
     ]),

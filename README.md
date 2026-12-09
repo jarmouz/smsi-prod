@@ -378,6 +378,31 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Documents et preuves, lot D des retours BFI (3.24.0)
+
+- **Séparation des tâches** (Administration > Documents et preuves) : aucune (comportement
+  antérieur, réglage par défaut), deux personnes (l'approbateur n'est pas celui qui a
+  soumis) ou trois personnes (rédaction, validation, approbation distinctes, avec une
+  étape « Validé » dans le circuit). Validateur et approbateur désignables sur chaque
+  document, quel que soit leur rôle (ex. la direction approuve la politique) ; à défaut,
+  tout contributeur valide et tout RSSI approuve. L'historique des versions garde le
+  validateur.
+- **Types de documents** : nomenclature propre à l'organisation (code, libellé, famille
+  de la norme). Le code sert de préfixe aux références (PR-001, IT-004...). Sans type
+  défini, les familles Politique, Procédure, Enregistrement et Autre restent proposées.
+  Les références saisies à la main sont contrôlées (pas de doublon).
+- **Diffusion** : après l'approbation, la version en vigueur se diffuse à des personnes,
+  à tous les comptes d'un rôle et à des entités (service, site, organisme externe) avec
+  le canal utilisé. Chaque personne est prévenue (application et e-mail) et confirme sa
+  prise de connaissance ; la réception d'une entité se confirme à la main ; accepter une
+  politique vaut prise de connaissance. Diffusions conservées par version, colonne
+  « Diffusion » dans la liste, « Documents approuvés non diffusés » au tableau de bord,
+  « Documents diffusés à prendre en compte » dans les tâches.
+- **Référence des preuves** : règle de l'organisation avec jetons ({AAAA}, {AA}, {MM},
+  {MESURE}, compteur {NNN}), référence modifiable et contrôlée sur chaque preuve.
+- Démonstration Fictivia : sept types, circuit à trois personnes, politique approuvée
+  par la direction, PSSI diffusée à tous et à deux entités.
+
 ### Indicateurs et écarts, lot C des retours BFI (3.23.0)
 
 - **Fréquence et prochaine mesure** : fréquence de surveillance (hebdomadaire à

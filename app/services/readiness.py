@@ -106,7 +106,10 @@ def attention(pilot):
                        if not c.inherited and not c.all_evidences)
     add(2, "Mesures ou exigences mises en œuvre sans preuve", impl_noproof, url_for("soa.index"))
     docs = Document.query.all()
-    add(2, "Documents à approuver", sum(d.status == DocStatus.EN_REVUE for d in docs), url_for("documents.index"))
+    add(2, "Documents à valider ou approuver", sum(d.status == DocStatus.EN_REVUE for d in docs),
+        url_for("documents.index", statut="EN_REVUE"))
+    add(3, "Documents approuvés non diffusés", sum(1 for d in docs if d.status == DocStatus.APPROUVE and not d.diffused),
+        url_for("documents.index", statut="APPROUVE"))
     add(2, "Documents à revoir", sum(bool(d.review_overdue) for d in docs), url_for("documents.index"))
     add(2, "Fournisseurs avec écarts", pilot.get("sup_gaps", 0), url_for("suppliers.index", ecarts=1))
     add(2, "Exigences légales non conformes ou partielles", pilot.get("req_nok", 0), url_for("requirements.index"))

@@ -41,12 +41,45 @@ class Document(TenantMixin, db.Model):
     ack_days = db.Column(db.Integer, nullable=False, default=30, server_default="30")   # délai après approbation
     # Page de confiance (3.11) : NULL = privé, PUBLIC = téléchargeable, DEMANDE = sur demande accordée
     trust_visibility = db.Column(db.String(12), nullable=True)
+    # Lot D (3.24) : type propre à l'organisation, validation et approbation désignées
+    category_id = db.Column(db.Integer, db.ForeignKey("document_categories.id", ondelete="SET NULL"), nullable=True)
+    reviewer_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)    # validateur désigné
+    approver_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)    # approbateur désigné
+    validated_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    validated_at = db.Column(db.DateTime, nullable=True)
+
+    category = db.relationship("DocumentCategory")
+    reviewer = db.relationship("User", foreign_keys=[reviewer_id])
+    approver = db.relationship("User", foreign_keys=[approver_id])
+    validated_by = db.relationship("User", foreign_keys=[validated_by_id])
+    diffusions = db.relationship("DocumentDiffusion", back_populates="document", cascade="all, delete-orphan",
+                                 order_by="DocumentDiffusion.diffused_at.desc()")
 
     owner = db.relationship("User", foreign_keys=[owner_id])
     submitted_by = db.relationship("User", foreign_keys=[submitted_by_id])
     approved_by = db.relationship("User", foreign_keys=[approved_by_id])
     versions = db.relationship("DocumentVersion", back_populates="document", cascade="all, delete-orphan",
                                order_by="DocumentVersion.approved_at.desc()")
+
+    @property
+    def type_label(self):
+        return self.category.label if self.category else self.doc_type.label
+
+    @property
+    def in_force_version(self):
+        """Version en vigueur (approuvée), ou None."""
+        if self.status == DocStatus.APPROUVE:
+            return self.version
+        cur = next((v for v in self.versions if v.retired_at is None), None)
+        return cur.version if cur else None
+
+    def diffusions_of(self, version=None):
+        v = version or self.in_force_version
+        return [x for x in self.diffusions if x.version == v] if v else []
+
+    @property
+    def diffused(self):
+        return bool(self.diffusions_of())
 
     @property
     def review_overdue(self):
@@ -113,13 +146,69 @@ class DocumentVersion(TenantMixin, db.Model):
     approved_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     approved_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
     retired_at = db.Column(db.DateTime, nullable=True)        # remplacée ou rendue obsolète
+    validated_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    validated_at = db.Column(db.DateTime, nullable=True)
 
     document = db.relationship("Document", back_populates="versions")
     submitted_by = db.relationship("User", foreign_keys=[submitted_by_id])
     approved_by = db.relationship("User", foreign_keys=[approved_by_id])
+    validated_by = db.relationship("User", foreign_keys=[validated_by_id])
 
     def __repr__(self):
         return f"<DocumentVersion {self.document_id} v{self.version}>"
+
+
+class DocumentCategory(TenantMixin, db.Model):
+    """Type de document propre à l'organisation (sa nomenclature : PR procédure, IT instruction,
+    FO formulaire...). Le code sert de préfixe aux références ; la famille rattache le type aux
+    familles de la norme (politique, procédure, enregistrement, autre)."""
+
+    __tablename__ = "document_categories"
+    __table_args__ = (db.UniqueConstraint("organization_id", "code", name="uq_document_categories_org_code"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    code = db.Column(db.String(12), nullable=False)
+    label = db.Column(db.String(120), nullable=False)
+    family = db.Column(db.Enum(DocType, native_enum=False), nullable=False, default=DocType.PROCEDURE)
+    description = db.Column(db.String(300), nullable=True)
+    active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    def __repr__(self):
+        return f"<DocumentCategory {self.code}>"
+
+
+class DocumentDiffusion(TenantMixin, db.Model):
+    """Diffusion tracée d'une version approuvée : à une personne (compte), ou à une entité
+    (service, site, organisme externe) par un canal donné ; prise de connaissance datée."""
+
+    __tablename__ = "document_diffusions"
+
+    id = db.Column(db.Integer, primary_key=True)
+    document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    version = db.Column(db.String(16), nullable=False)
+    user_id = db.Column(db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True)
+    entity = db.Column(db.String(200), nullable=True)
+    channel = db.Column(db.String(16), nullable=False, default="APPLICATION")
+    note = db.Column(db.String(300), nullable=True)
+    diffused_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    diffused_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    acknowledged_at = db.Column(db.DateTime, nullable=True)
+
+    document = db.relationship("Document", back_populates="diffusions")
+    user = db.relationship("User", foreign_keys=[user_id])
+    diffused_by = db.relationship("User", foreign_keys=[diffused_by_id])
+
+    CHANNELS = {"APPLICATION": "Application (notification)", "EMAIL": "E-mail", "PAPIER": "Papier, remise en main propre",
+                "REUNION": "Réunion, présentation", "INTRANET": "Intranet, espace partagé", "AUTRE": "Autre"}
+
+    @property
+    def channel_label(self):
+        return self.CHANNELS.get(self.channel, self.channel)
+
+    @property
+    def recipient(self):
+        return self.user.name if self.user else (self.entity or "-")
 
 
 class Evidence(TenantMixin, db.Model):

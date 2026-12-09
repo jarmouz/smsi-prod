@@ -15,7 +15,7 @@ from app.extensions import db
 from app.models import (
     AuditPlanItem, CompetenceRequirement, CompetenceRecord, BusinessProcess, ContinuityTest, ChangeRequest,
     CompetenceType, TestType, TestResult, ChangeKind, ChangeRisk, ChangeStatus,
-    ActivityLog, DocumentVersion, ContextIssue, InterestedParty, StrategicAxis, ScopeInterface, Objective, Indicator, Measurement,
+    ActivityLog, DocumentVersion, DocumentDiffusion, DocumentCategory, ContextIssue, InterestedParty, StrategicAxis, ScopeInterface, Objective, Indicator, Measurement,
     NonConformity, Supplier, Requirement, IssueKind, IssueCategory, PartyCategory, ObjectiveStatus, Frequency,
     Direction, NcSource, NcSeverity, NcStatus, SupplierCategory, Criticality, DataAccess, AssessmentResult,
     SupplierStatus, RequirementType, ComplianceStatus,
@@ -101,7 +101,8 @@ def _wipe(org, log):
     for model in (ActivityLog, Attachment, CorrectiveAction, NonConformity, AuditPlanItem, CompetenceRecord,
                   CompetenceRequirement, ContinuityTest, BusinessProcess, ChangeRequest, Measurement, Indicator, Objective,
                   Requirement, ScopeInterface, StrategicAxis, InterestedParty, ContextIssue, Supplier, Finding, Audit, ReviewAction, ManagementReview,
-                  Incident, Asset, AwarenessAction, DocumentVersion, Document, Evidence, RiskAction, Risk, Control, User):
+                  Incident, Asset, AwarenessAction, DocumentDiffusion, DocumentVersion, Document, DocumentCategory,
+                  Evidence, RiskAction, Risk, Control, User):
         model.query.filter(model.organization_id == oid).delete(synchronize_session=False)
     Setting.query.filter(Setting.organization_id == oid, Setting.key.notin_(["org_name", DEMO_FLAG])).delete(synchronize_session=False)
     db.session.commit()
@@ -275,6 +276,7 @@ def _seed(org, log):
 
     db.session.flush()
     _p1_demo(users, documents, ctrl)
+    _documents_demo(users, documents)
     _p2_demo(users, ctrl)
     _p3_demo(users)
     _links_demo()
@@ -476,6 +478,56 @@ def _files(users, audits, reviews, incidents, awareness, evidences, log):
 # --------------------------------------------------------------------------
 # Maîtrise documentaire, acceptation des risques et journal d'activité
 # --------------------------------------------------------------------------
+def _documents_demo(users, documents):
+    """Gestion documentaire (3.24) : nomenclature, trois personnes, approbation par la direction, diffusion."""
+    from app.models import DocumentCategory, DocumentDiffusion
+    from app.services import doc_workflow as wf
+    settings_svc.set_many({wf.SEG_KEY: "TROIS"})
+    cats = {}
+    for code, label, fam in C.DOC_CATEGORIES:
+        cats[code] = DocumentCategory(code=code, label=label, family=DocType(fam))
+        db.session.add(cats[code])
+    db.session.flush()
+    by_ref = {d.ref: d for d in documents}
+    for d in documents:
+        code = C.DOC_CATEGORY_OF.get(d.ref) or {"POLITIQUE": "PS", "PROCEDURE": "PR", "ENREGISTREMENT": "EN"}.get(
+            d.doc_type.value, "PL")
+        d.category_id = cats[code].id
+    for ref in ("DOC-001", "DOC-002", "DOC-005"):      # politique, PSSI, DdA : approuvées par la direction
+        if ref in by_ref:
+            by_ref[ref].approver_id = users["dg"].id
+    for d in documents:
+        if d.doc_type.value == "PROCEDURE":
+            d.reviewer_id = users["dsi"].id if d.owner_id != users["dsi"].id else users["rssi"].id
+    db.session.flush()
+    # versions approuvées : validées par une autre personne que la rédactrice
+    for d in documents:
+        for v in d.versions:
+            checker = users["dsi"] if v.submitted_by_id != users["dsi"].id else users["rssi"]
+            v.validated_by_id, v.validated_at = checker.id, v.approved_at - timedelta(days=2)
+    # en cours : DOC-005 validée, en attente d'approbation ; DOC-014 à valider
+    if "DOC-005" in by_ref:
+        d = by_ref["DOC-005"]
+        d.validated_by_id, d.validated_at = users["dsi"].id, _dt(-1)
+    # diffusion des versions en vigueur
+    now = datetime.utcnow()
+    for ref, who, entities, ack in C.DOC_DIFFUSIONS:
+        d = by_ref.get(ref)
+        if d is None or not d.in_force_version:
+            continue
+        people = [u for u in users.values() if not u.is_readonly] if who == "*" else [users[k] for k in who]
+        for i, u in enumerate(people):
+            db.session.add(DocumentDiffusion(document_id=d.id, version=d.in_force_version, user_id=u.id,
+                                             channel="APPLICATION", diffused_at=now - timedelta(days=20),
+                                             diffused_by_id=users["rssi"].id,
+                                             acknowledged_at=now - timedelta(days=18 - i % 5) if u.email.split("@")[0] in ack else None))
+        for name, channel in entities:
+            db.session.add(DocumentDiffusion(document_id=d.id, version=d.in_force_version, entity=name, channel=channel,
+                                             diffused_at=now - timedelta(days=20), diffused_by_id=users["rssi"].id,
+                                             acknowledged_at=now - timedelta(days=15) if channel == "REUNION" else None))
+    db.session.flush()
+
+
 def _p1_demo(users, documents, ctrl):
     rssi, dg = users["rssi"], users["dg"]
     for d in documents:

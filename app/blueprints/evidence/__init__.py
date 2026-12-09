@@ -39,24 +39,33 @@ def create():
     groups = fw_svc.picker_groups()
     controls = []
     users = User.query.filter_by(is_active_flag=True).order_by(User.name).all()
+    from app.services import doc_workflow as wf
     if request.method == "POST":
         title = (request.form.get("title") or "").strip()
+        ref = (request.form.get("ref") or "").strip()[:32]
         if not title:
             flash("Le titre de la preuve est obligatoire.", "danger")
+        elif ref and wf.ref_taken(Evidence, ref):
+            flash(f"La référence {ref} est déjà utilisée.", "danger")
         else:
             e = Evidence(
-                ref=next_ref(Evidence, "PRV", width=4, yearly=False),
+                ref=ref or "-",
                 title=title, description=request.form.get("description"),
                 collected_at=_date(request.form.get("collected_at")),
                 owner_id=request.form.get("owner_id", type=int) or None,
                 location=request.form.get("location"))
             e.controls = fw_svc.controls_from_ids([], request.form.getlist("controls", type=int), groups)
+            if not ref:
+                with db.session.no_autoflush:
+                    e.ref = wf.render_evidence_ref(e.controls, when=e.collected_at)
             db.session.add(e)
             db.session.commit()
             att_svc.save_many(request.files.getlist("attachments"), "evidence", e.id, current_user)
             flash(f"Preuve {e.ref} enregistrée.", "success")
             return redirect(url_for("evidence.index"))
-    return render_template("evidence/form.html", controls=controls, users=users, ev=None)
+    return render_template("evidence/form.html", controls=controls, users=users, ev=None,
+                           next_ref=wf.render_evidence_ref(), pattern=wf.evidence_pattern(),
+                           ref_value=request.form.get("ref") if request.method == "POST" else "")
 
 
 @bp.route("/<int:ev_id>/modifier", methods=["GET", "POST"])
@@ -67,7 +76,16 @@ def edit(ev_id):
     groups = fw_svc.picker_groups()
     controls = []
     users = User.query.filter_by(is_active_flag=True).order_by(User.name).all()
+    from app.services import doc_workflow as wf
     if request.method == "POST":
+        ref = (request.form.get("ref") or "").strip()[:32]
+        if ref and ref != e.ref:
+            if wf.ref_taken(Evidence, ref, e.id):
+                flash(f"La référence {ref} est déjà utilisée.", "danger")
+                return redirect(url_for("evidence.edit", ev_id=e.id))
+            from app.services.audit_trail import log_event
+            log_event("update", f"Référence modifiée : {e.ref} -> {ref}", entity=e)
+            e.ref = ref
         e.title = (request.form.get("title") or e.title).strip()
         e.description = request.form.get("description")
         e.collected_at = _date(request.form.get("collected_at"))
@@ -78,4 +96,5 @@ def edit(ev_id):
         flash(f"Preuve {e.ref} mise à jour.", "success")
         return redirect(url_for("evidence.index"))
     return render_template("evidence/form.html", controls=controls, users=users, ev=e,
-                           attachments=att_svc.get_for("evidence", e.id))
+                           attachments=att_svc.get_for("evidence", e.id), next_ref=e.ref,
+                           pattern=wf.evidence_pattern())

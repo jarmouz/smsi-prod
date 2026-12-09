@@ -408,6 +408,20 @@ REVIEWS = [
 # ---------------------------------------------------------------------------
 # Documents du SMSI : (ref, titre, type, version, statut, propriétaire, J approbation, J prochaine revue, dossier Docs, note)
 # ---------------------------------------------------------------------------
+# Gestion documentaire (3.24) : nomenclature de l'organisme (code, libellé, famille)
+DOC_CATEGORIES = [
+    ("MA", "Manuel", "AUTRE"), ("PS", "Politique", "POLITIQUE"), ("PR", "Procédure", "PROCEDURE"),
+    ("MO", "Mode opératoire", "PROCEDURE"), ("EN", "Enregistrement", "ENREGISTREMENT"),
+    ("FO", "Formulaire", "ENREGISTREMENT"), ("PL", "Plan", "AUTRE"),
+]
+DOC_CATEGORY_OF = {"DOC-001": "MA"}
+# Diffusion : (document, destinataires ("*" = tous les comptes), entités (nom, canal), qui a pris connaissance)
+DOC_DIFFUSIONS = [
+    ("DOC-002", "*", [("Agence de Sfax", "REUNION"), ("Prestataires d'infogérance", "EMAIL")],
+     ["rssi", "dg", "dsi", "infra", "dev", "rh", "audit"]),
+    ("DOC-001", ["dg", "dsi", "audit"], [], ["dg", "dsi"]),
+]
+
 DOCUMENTS = [
     ("DOC-001", "Manuel du SMSI (contexte, périmètre, parties intéressées)", "POLITIQUE", "1.2", "APPROUVE", "rssi", -120, 245, "01 Gouvernance", "Clauses 4.1 à 4.4."),
     ("DOC-002", "Politique de sécurité de l'information (PSSI)", "POLITIQUE", "2.1", "APPROUVE", "rssi", -95, 270, "01 Gouvernance", "Approuvée par le directeur général."),

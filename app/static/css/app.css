@@ -1017,3 +1017,7 @@ td.td-long { min-width: 180px; }
 .gap-panel { border-color: var(--sig-amber, #D97706); }
 .gap-item { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .gap-item:last-of-type { border-bottom: 0; }
+
+/* Documents et preuves (3.24) */
+.type-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 10px; }
+.type-row input, .type-row select { font-size: 12.5px; }

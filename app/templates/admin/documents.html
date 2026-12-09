@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+{% block title %}Documents et preuves - {{ APP_NAME }}{% endblock %}
+{% block heading %}Documents et preuves{% endblock %}
+{% block content %}
+<form method="post" class="panel" style="max-width:900px;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="regles">
+  <div class="panel__head"><h2>Règles</h2></div>
+  <div class="panel__body stack">
+    <fieldset class="field" style="border:0;padding:0;margin:0;"><legend style="font-weight:600;font-size:13px;margin-bottom:6px;">Séparation des tâches dans le circuit d'approbation</legend>
+      {% for k, l in seg_levels.items() %}<label style="display:flex;align-items:flex-start;gap:8px;font-size:13px;padding:3px 0;"><input type="radio" name="segregation" value="{{ k }}" {{ 'checked' if seg == k }} style="width:auto;margin-top:3px;"> {{ l }}</label>{% endfor %}
+      <div class="hint">Avec trois personnes, chaque version passe par une étape de validation (vérification du contenu) avant l'approbation. Le validateur et l'approbateur peuvent être désignés sur chaque document ; à défaut, tout contributeur valide et tout RSSI approuve.</div>
+    </fieldset>
+    <div class="field"><label for="evidence_pattern">Règle de référence des preuves</label>
+      <input id="evidence_pattern" type="text" name="evidence_pattern" maxlength="40" value="{{ pattern }}" style="max-width:320px;font-family:var(--font-mono);">
+      <div class="hint">Jetons : <code>{AAAA}</code> année, <code>{AA}</code> année sur deux chiffres, <code>{MM}</code> mois, <code>{MESURE}</code> première mesure liée (ex. A5.15), et un compteur <code>{NN}</code>, <code>{NNN}</code> ou <code>{NNNN}</code> (numérotation propre à chaque préfixe). Ex. <code>PRV-{AAAA}-{NNN}</code>, <code>EVD/{MESURE}/{NN}</code>. Prochaine référence : <b class="mono">{{ preview }}</b>. La référence reste modifiable sur chaque preuve.</div></div>
+    <div><button class="btn btn--primary btn--sm" type="submit">Enregistrer les règles</button></div>
+  </div>
+</form>
+
+<div class="panel" style="max-width:900px;margin-top:16px;" id="types">
+  <div class="panel__head"><h2>Types de documents</h2><span class="rail__badge">{{ cats|length }}</span></div>
+  <div class="panel__body stack">
+    <p class="muted" style="font-size:12px;margin:0;">Votre nomenclature : le code sert de préfixe aux références (ex. <span class="mono">PR-001</span>) et la famille rattache le type aux catégories de la norme. Sans type défini, les familles Politique, Procédure, Enregistrement et Autre sont proposées.</p>
+    {% if cats %}
+    <div class="table-wrap"><table class="grid" data-nopage>
+      <thead><tr><th style="width:90px;">Code</th><th>Libellé</th><th style="width:150px;">Famille</th><th style="width:70px;">Actif</th><th style="width:80px;">Documents</th><th style="width:100px;"></th></tr></thead>
+      <tbody>{% for c in cats %}
+        <tr><td colspan="6" style="padding:0;">
+          <form method="post" class="type-row">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="type_modif"><input type="hidden" name="id" value="{{ c.id }}">
+            <input type="text" name="code" value="{{ c.code }}" maxlength="12" aria-label="Code" class="mono" style="width:80px;">
+            <input type="text" name="label" value="{{ c.label }}" maxlength="120" aria-label="Libellé" style="flex:1 1 160px;min-width:0;">
+            <select name="family" aria-label="Famille" style="width:140px;">{% for t in DocType %}<option value="{{ t.value }}" {{ 'selected' if c.family == t }}>{{ t.label }}</option>{% endfor %}</select>
+            <label style="display:flex;align-items:center;gap:4px;font-size:12px;width:60px;"><input type="checkbox" name="active" {{ 'checked' if c.active }} style="width:auto;"> actif</label>
+            <span class="muted" style="font-size:12px;width:70px;">{{ usage[c.id] }} doc.</span>
+            <button class="btn btn--ghost btn--sm" type="submit">Enregistrer</button>
+          </form></td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% endif %}
+    <form method="post" class="type-row" style="border-top:1px solid var(--line);padding-top:10px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="action" value="type_ajout">
+      <input type="text" name="code" maxlength="12" required placeholder="Code (ex. IT)" aria-label="Code du nouveau type" class="mono" style="width:110px;">
+      <input type="text" name="label" maxlength="120" required placeholder="Libellé (ex. Instruction de travail)" aria-label="Libellé du nouveau type" style="flex:1 1 200px;min-width:0;">
+      <select name="family" aria-label="Famille du nouveau type" style="width:140px;">{% for t in DocType %}<option value="{{ t.value }}" {{ 'selected' if t.value == 'PROCEDURE' }}>{{ t.label }}</option>{% endfor %}</select>
+      <button class="btn btn--primary btn--sm" type="submit">+ Ajouter le type</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
