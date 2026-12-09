@@ -1531,6 +1531,218 @@ def _incident_apply(plan, ctx):
             stats["update"] += 1
     return stats
 
+
+# --------------------------------------------------------------- Processus et interactions (3.27)
+from app.models.quality import QmsProcess, ProcessInteraction, ProcessType, QmsProcessStatus  # noqa: E402
+
+PTYPE_TABLE = [
+    (ProcessType.MANAGEMENT, ["pilotage", "management", "direction", "strategique", "strategie", "gouvernance",
+                              "processus de pilotage", "processus de management", "manager", "pilot"]),
+    (ProcessType.SUPPORT, ["support", "soutien", "ressources", "processus support", "fonction support", "appui",
+                           "transverse"]),
+    (ProcessType.REALISATION, ["metier", "realisation", "operationnel", "operationnelle", "coeur de metier",
+                               "cle", "processus metier", "processus de realisation", "production", "business",
+                               "principal", "valeur ajoutee"]),
+]
+PSTATUS_TABLE = [
+    (QmsProcessStatus.RETIRE, ["retire", "supprime", "obsolete", "abandonne", "inactif"]),
+    (QmsProcessStatus.EN_PROJET, ["en projet", "en cours de definition", "a definir", "brouillon", "projet", "en cours"]),
+    (QmsProcessStatus.ACTIF, ["actif", "en vigueur", "valide", "applique", "approuve", "operationnel"]),
+]
+
+
+def _process_index():
+    procs = QmsProcess.query.all()
+    by_ref = {p.ref.lower(): p for p in procs}
+    by_name = {}
+    for p in procs:
+        by_name.setdefault(norm(p.name), p)
+    return procs, by_ref, by_name
+
+
+def _find_process(value, by_ref, by_name):
+    v = (value or "").strip()
+    if not v:
+        return None
+    if v.lower() in by_ref:
+        return by_ref[v.lower()]
+    m = re.match(r"^\s*([A-Za-z]{1,6}[-_ ]?\d{1,4})\s*[-:–]\s*(.+)$", v)      # « PRC-03 - Achats »
+    if m and m.group(1).lower().replace(" ", "-").replace("_", "-") in by_ref:
+        return by_ref[m.group(1).lower().replace(" ", "-").replace("_", "-")]
+    if m and norm(m.group(2)) in by_name:
+        return by_name[norm(m.group(2))]
+    return by_name.get(norm(v))
+
+
+def _process_plan(rows, ctx):
+    procs, by_ref, by_name = _process_index()
+    users = ctx["users"]
+    alloc = RefAllocator(by_ref, "PRC", width=2, yearly=False)
+    labels = {"name": "Intitulé", "process_type": "Type", "pilot_id": "Pilote", "purpose": "Finalité",
+              "norm_refs": "Références normatives", "inputs": "Entrées", "activities": "Étapes", "outputs": "Sorties",
+              "beneficiaries": "Bénéficiaires", "hr_resources": "Ressources humaines",
+              "tech_resources": "Ressources techniques", "financial_resources": "Ressources financières",
+              "status": "Statut"}
+    seen, out = {}, []
+    for line, row in rows:
+        g = row.get
+        if not any((v or "").strip() for v in row.values()):
+            continue
+        res = {"line": line, "label": "", "action": "create", "errors": [], "warnings": [], "changes": [], "values": {}}
+        name = (g("name") or "").strip()
+        cref = (g("ref") or "").strip()
+        res["label"] = name[:90] or cref
+        if not name:
+            res.update(action="error", errors=["Intitulé du processus manquant."])
+            out.append(res)
+            continue
+        key = norm(name)
+        dup = (seen.get(cref.lower()) if cref else None) or seen.get(key)
+        if dup:
+            res.update(action="error", errors=[f"Doublon : même processus que la ligne {dup}."])
+            out.append(res)
+            continue
+        if cref:
+            seen[cref.lower()] = line
+        seen[key] = line
+        v = res["values"]
+        v["name"] = name[:300]
+        for k in ("purpose", "norm_refs", "inputs", "activities", "outputs", "beneficiaries", "hr_resources",
+                  "tech_resources", "financial_resources"):
+            if g(k, "").strip():
+                v[k] = g(k).strip()
+        for k, tbl, lbl in (("process_type", PTYPE_TABLE, "Type"), ("status", PSTATUS_TABLE, "Statut")):
+            if g(k, "").strip():
+                val = match_table(g(k), tbl)
+                if val is None:
+                    res["warnings"].append(f"{lbl} « {g(k)} » non reconnu.")
+                else:
+                    v[k] = val
+        if g("pilot", "").strip():
+            u = match_user(g("pilot"), users)
+            if u:
+                v["pilot_id"] = u.id
+            else:
+                res["warnings"].append(f"Pilote « {g('pilot')} » introuvable parmi les utilisateurs.")
+        target = (by_ref.get(cref.lower()) if cref else None) or by_name.get(key)
+        if target is not None:
+            res.update(action="update", target=target, label=f"{target.ref} {name}"[:90])
+            _diff(res, target, v, labels, ctx)
+            if not res["changes"]:
+                res["action"] = "same"
+        else:
+            v.setdefault("process_type", ProcessType.REALISATION)
+            v.setdefault("status", QmsProcessStatus.ACTIF)
+            if not g("process_type", "").strip():
+                res["warnings"].append("Type absent : processus métier (réalisation).")
+            if cref and not alloc.free(cref):
+                res["warnings"].append(f"Réf. « {cref} » non réutilisable : nouvelle référence attribuée.")
+            v["ref"] = alloc.take(cref)
+            res["label"] = f"{v['ref']} {name}"[:90]
+            res["changes"] = [(labels[k], None, _show(k, v[k], ctx)) for k in ("process_type", "pilot_id", "status")
+                              if v.get(k) is not None]
+        out.append(res)
+    return out
+
+
+def _process_apply(plan, ctx):
+    stats = {"create": 0, "update": 0}
+    for r in plan:
+        if r["action"] == "create":
+            db.session.add(QmsProcess(**r["values"]))
+            stats["create"] += 1
+        elif r["action"] == "update":
+            for k, val in r["values"].items():
+                setattr(r["target"], k, val)
+            stats["update"] += 1
+    return stats
+
+
+def _interaction_plan(rows, ctx):
+    procs, by_ref, by_name = _process_index()
+    existing = {(i.source_id, i.target_id): i for i in ProcessInteraction.query.all()}
+    to_create = {}                      # nom normalisé -> nom (processus inconnus, créés à l'application)
+    seen, out = {}, []
+    for line, row in rows:
+        g = row.get
+        if not any((v or "").strip() for v in row.values()):
+            continue
+        res = {"line": line, "label": "", "action": "create", "errors": [], "warnings": [], "changes": [], "values": {}}
+        src_v, tgt_v = (g("source") or "").strip(), (g("target") or "").strip()
+        res["label"] = f"{src_v} → {tgt_v}"[:90]
+        if not src_v or not tgt_v:
+            res.update(action="error", errors=["Processus source et destinataire obligatoires."])
+            out.append(res)
+            continue
+        ends = []
+        for val in (src_v, tgt_v):
+            p = _find_process(val, by_ref, by_name)
+            if p is None:
+                name = re.sub(r"^\s*[A-Za-z]{1,6}[-_ ]?\d{1,4}\s*[-:–]\s*", "", val).strip()[:300] or val[:300]
+                to_create.setdefault(norm(name), name)
+                res["warnings"].append(f"Processus « {name} » inconnu : il sera créé (en cours de définition).")
+                ends.append(("new", norm(name)))
+            else:
+                ends.append(("id", p.id))
+        if ends[0] == ends[1]:
+            res.update(action="error", errors=["Un processus ne peut pas interagir avec lui-même."])
+            out.append(res)
+            continue
+        key = tuple(ends)
+        if key in seen:
+            res.update(action="error", errors=[f"Doublon : même interaction que la ligne {seen[key]}."])
+            out.append(res)
+            continue
+        seen[key] = line
+        v = res["values"]
+        v["ends"] = key
+        if g("element", "").strip():
+            v["element"] = g("element").strip()[:300]
+        if g("notes", "").strip():
+            v["notes"] = g("notes").strip()[:500]
+        cur = existing.get((ends[0][1], ends[1][1])) if ends[0][0] == ends[1][0] == "id" else None
+        if cur is not None:
+            res.update(action="update", target=cur)
+            if v.get("element") and v["element"] != cur.element:
+                res["changes"].append(("Élément échangé", cur.element or "-", v["element"]))
+            if v.get("notes") and v["notes"] != cur.notes:
+                res["changes"].append(("Notes", cur.notes or "-", v["notes"][:90]))
+            if not res["changes"]:
+                res["action"] = "same"
+        else:
+            res["changes"] = [("Élément échangé", None, v.get("element") or "-")]
+        out.append(res)
+    ctx["new_processes"] = to_create
+    return out
+
+
+def _interaction_apply(plan, ctx):
+    stats = {"create": 0, "update": 0}
+    _, by_ref, _ = _process_index()
+    alloc = RefAllocator(by_ref, "PRC", width=2, yearly=False)
+    created = {}
+    for key, name in ctx.get("new_processes", {}).items():
+        if any(r["action"] in ("create", "update") and ("new", key) in r["values"].get("ends", ()) for r in plan):
+            p = QmsProcess(ref=alloc.take(), name=name, process_type=ProcessType.REALISATION,
+                           status=QmsProcessStatus.EN_PROJET)
+            db.session.add(p)
+            created[key] = p
+    db.session.flush()
+    for r in plan:
+        if r["action"] == "create":
+            ids = [e[1] if e[0] == "id" else created[e[1]].id for e in r["values"]["ends"]]
+            db.session.add(ProcessInteraction(source_id=ids[0], target_id=ids[1], element=r["values"].get("element"),
+                                              notes=r["values"].get("notes")))
+            stats["create"] += 1
+        elif r["action"] == "update":
+            for k in ("element", "notes"):
+                if r["values"].get(k):
+                    setattr(r["target"], k, r["values"][k])
+            stats["update"] += 1
+    if created:
+        stats["processes"] = len(created)
+    return stats
+
 # --------------------------------------------------------------- Spécifications
 def F(key, label, synonyms, required=False, hint=""):
     return {"key": key, "label": label, "synonyms": synonyms, "required": required, "hint": hint}
@@ -1725,6 +1937,63 @@ SPECS = {
         "apply": _supplier_apply,
         "needs_one_of": ("name",),
     },
+    "processus": {
+        "title": "Processus",
+        "item": "Processus",
+        "back": "quality.index",
+        "intro": "Crée les fiches des processus et met à jour celles déjà présentes (même référence ou même intitulé) : "
+                 "identification, étapes, ressources humaines, techniques et financières.",
+        "fields": [
+            F("ref", "Référence", ["réf", "ref", "code", "code processus", "n°", "identifiant", "id"],
+              hint="conservée si elle est libre"),
+            F("name", "Intitulé", ["processus", "nom", "nom du processus", "libellé", "intitulé du processus", "titre"],
+              required=True),
+            F("process_type", "Type", ["type de processus", "catégorie", "famille", "nature", "macro processus"],
+              hint="Pilotage / Métier / Support"),
+            F("pilot", "Pilote", ["pilote du processus", "responsable", "propriétaire", "owner", "responsable du processus"],
+              hint="nom ou e-mail d'un utilisateur"),
+            F("purpose", "Finalité", ["objectif", "objet", "mission", "but", "raison d'être", "finalité du processus"]),
+            F("norm_refs", "Références normatives", ["normes", "référentiel", "exigences normatives", "chapitres",
+                                                     "articles", "références iso", "clauses"]),
+            F("inputs", "Éléments d'entrée", ["entrées", "données d'entrée", "intrants", "déclencheur", "inputs"]),
+            F("activities", "Étapes", ["étapes du processus", "activités", "principales activités", "déroulement",
+                                       "description", "tâches", "étapes de réalisation"]),
+            F("outputs", "Éléments de sortie", ["sorties", "données de sortie", "livrables", "résultats", "extrants",
+                                                "outputs"]),
+            F("beneficiaries", "Bénéficiaires", ["clients", "clients du processus", "destinataires", "bénéficiaire"]),
+            F("hr_resources", "Ressources humaines", ["rh", "effectifs", "compétences", "rôles", "acteurs", "personnel",
+                                                      "intervenants"]),
+            F("tech_resources", "Ressources techniques", ["moyens techniques", "matériels", "logiciels", "outils",
+                                                          "infrastructures", "applications", "si"]),
+            F("financial_resources", "Ressources financières", ["budget", "moyens financiers", "coûts", "financement"]),
+            F("status", "Statut", ["état", "status"]),
+        ],
+        "plan": _process_plan,
+        "apply": _process_apply,
+        "needs_one_of": ("name",),
+    },
+    "interactions": {
+        "title": "Interactions entre processus",
+        "item": "Interaction",
+        "back": "quality.index",
+        "intro": "Une ligne par interaction : processus source, processus destinataire, élément échangé. Les processus "
+                 "sont reconnus par leur référence ou leur intitulé ; un processus inconnu est créé « en cours de "
+                 "définition ». Une interaction déjà présente est complétée.",
+        "fields": [
+            F("source", "Processus source", ["source", "processus émetteur", "émetteur", "de", "processus amont",
+                                             "amont", "fournisseur", "processus fournisseur", "depuis", "from"],
+              required=True),
+            F("target", "Processus destinataire", ["destinataire", "processus client", "client", "vers", "à",
+                                                   "processus aval", "aval", "processus récepteur", "récepteur", "to"],
+              required=True),
+            F("element", "Élément échangé", ["élément", "flux", "données échangées", "livrable", "information",
+                                             "nature de l'échange", "objet de l'échange", "sortie", "entrée", "échange"]),
+            F("notes", "Notes", ["commentaire", "commentaires", "remarques", "observations", "fréquence", "support"]),
+        ],
+        "plan": _interaction_plan,
+        "apply": _interaction_apply,
+        "needs_one_of": ("source",),
+    },
     "incidents": {
         "title": "Incidents",
         "item": "Incident",
@@ -1843,6 +2112,20 @@ def template_xlsx(kind):
             ws.add_data_validation(dv)
             dv.add(f"{col}2:{col}1000")
         widths = [12, 40, 34, 24, 20, 24, 13, 10, 12, 13, 10, 15, 22, 15, 22]
+    elif kind == "processus":
+        ws.append(["", "Vente et contractualisation", "Métier", "", "Transformer les besoins clients en contrats",
+                   "ISO 9001 §8.2", "Demande client", "1. Qualification\n2. Proposition\n3. Signature",
+                   "Contrat signé", "Clients", "2 commerciaux", "CRM", "Budget commercial", "En vigueur"])
+        ws.append(["", "Gestion des ressources humaines", "Support", "", "", "", "", "", "", "", "", "", "", ""])
+        for col, vals in (("C", [t.label for t in ProcessType]), ("N", [t.label for t in QmsProcessStatus])):
+            dv = DataValidation(type="list", formula1='"' + ",".join(vals) + '"', allow_blank=True)
+            ws.add_data_validation(dv)
+            dv.add(f"{col}2:{col}1000")
+        widths = [10, 30, 22, 20, 34, 20, 22, 34, 22, 18, 22, 22, 20, 14]
+    elif kind == "interactions":
+        ws.append(["Vente et contractualisation", "Réalisation des prestations", "Contrat signé et besoins du client", ""])
+        ws.append(["PRC-02", "PRC-05", "Demande d'achat validée", "Hebdomadaire"])
+        widths = [34, 34, 40, 30]
     elif kind == "incidents":
         ws.append(["", "Hameçonnage ciblé de la comptabilité", "Courriel frauduleux imitant un fournisseur",
                    "Acte malveillant", "Majeur", "Clôturé", (date.today().replace(day=1)).isoformat(), "Service comptable",

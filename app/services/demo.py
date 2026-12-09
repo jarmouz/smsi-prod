@@ -93,10 +93,11 @@ def _wipe(org, log):
     from app.models.ai_system import AiSystem, AiImpactAssessment
     from app.models.privacy import ProcessingActivity, SubjectRequest
     from app.models.service_mgmt import ContinuityPlan, ItService, ServiceMeasure, Problem, Release
-    from app.models.quality import QmsProcess, CustomerSurvey, Complaint
+    from app.models.quality import QmsProcess, CustomerSurvey, Complaint, ProcessInteraction
     from app.models import PolicyAcceptance, TrustRequest
     for model in (TrustRequest, PolicyAcceptance, FrameworkLink, RiskLink, AiImpactAssessment, AiSystem, SubjectRequest, ProcessingActivity,
-                  ServiceMeasure, Problem, Release, ItService, ContinuityPlan, Complaint, CustomerSurvey, QmsProcess):
+                  ServiceMeasure, Problem, Release, ItService, ContinuityPlan, Complaint, CustomerSurvey, ProcessInteraction,
+                  QmsProcess):
         model.query.filter(model.organization_id == oid).delete(synchronize_session=False)
     for model in (ActivityLog, Attachment, CorrectiveAction, NonConformity, AuditPlanItem, CompetenceRecord,
                   CompetenceRequirement, ContinuityTest, BusinessProcess, ChangeRequest, Measurement, Indicator, Objective,
@@ -279,6 +280,7 @@ def _seed(org, log):
     _documents_demo(users, documents)
     _p2_demo(users, ctrl)
     _multinorm_demo(users, ctrl)
+    _processes_demo(users)
     _p3_demo(users)
     _links_demo()
     _trust_demo(users)
@@ -826,6 +828,28 @@ def _multinorm_demo(users, ctrl):
     for o in Objective.query.all():
         if o.title not in known:
             link(o, ["ISO27001"])              # objectifs de sécurité de l'information
+    db.session.flush()
+
+
+def _processes_demo(users):
+    """Cartographie et fiches des processus, interactions décrites (3.27)."""
+    from app.models.quality import QmsProcess, ProcessType, QmsProcessStatus, ProcessInteraction
+    kpis = {k.name: k for k in Indicator.query.all()}
+    docs = {d.ref: d for d in Document.query.all()}
+    by_name = {}
+    for n, (typ, name, pilot, purpose, refs, inputs, steps, outputs, benef, hr, tech, fin, inds, drefs) \
+            in enumerate(C.QMS_PROCESSES, 1):
+        p = QmsProcess(ref=f"PRC-{n:02d}", name=name, process_type=ProcessType(typ), pilot_id=users[pilot].id,
+                       purpose=purpose, norm_refs=refs, inputs=inputs, activities=steps, outputs=outputs,
+                       beneficiaries=benef, hr_resources=hr, tech_resources=tech, financial_resources=fin,
+                       status=QmsProcessStatus.ACTIF, sort_order=n, last_review=_d(-90), next_review=_d(275))
+        p.indicators = [kpis[k] for k in inds if k in kpis]
+        p.documents = [docs[r] for r in drefs if r in docs]
+        db.session.add(p)
+        by_name[name] = p
+    db.session.flush()
+    for src, tgt, element in C.PROCESS_INTERACTIONS:
+        db.session.add(ProcessInteraction(source_id=by_name[src].id, target_id=by_name[tgt].id, element=element))
     db.session.flush()
 
 

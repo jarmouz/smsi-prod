@@ -29,7 +29,7 @@ _MAP = {
 
 # Exigences communes à toutes les normes (structure harmonisée), quelle que soit la norme (3.26)
 _HLS = {"4.1": ("enjeux",), "4.2": ("parties",), "4.2.1": ("parties",), "4.3": ("perimetre",),
-        "4.3.1": ("perimetre",), "6.2": ("objectifs",), "6.2.1": ("objectifs",), "6.2.2": ("objectifs",),
+        "4.3.1": ("perimetre",), "4.4": ("processus",), "4.4.1": ("processus",), "6.2": ("objectifs",), "6.2.1": ("objectifs",), "6.2.2": ("objectifs",),
         "9.1": ("indicateurs",), "9.1.1": ("indicateurs",)}
 
 
@@ -102,6 +102,14 @@ def _item(key, code):
                 "url": url_for("objectives.index", norme=None if code == "SMI" else code),
                 "info": f"{len(rows)} indicateur(s) suivi(s), {due} mesure(s) en retard, {gaps} écart(s) à analyser",
                 "warn": not rows or bool(due or gaps)}
+    if key == "processus":
+        from app.models.quality import QmsProcess, QmsProcessStatus, ProcessInteraction
+        live = [p for p in QmsProcess.query.all() if p.status != QmsProcessStatus.RETIRE]
+        gaps = sum(1 for p in live if p.gaps)
+        n_int = ProcessInteraction.query.count()
+        return {"label": "Cartographie, fiches et interactions des processus", "url": url_for("quality.index"),
+                "info": f"{len(live)} processus décrit(s), {n_int} interaction(s), {gaps} fiche(s) avec des points à traiter",
+                "warn": not live or bool(gaps)}
     if key == "criteres":
         return {"label": "Critères de risque (acceptation, échelles)", "url": url_for("admin.risk_criteria_page"),
                 "info": "vraisemblance, impact et seuil d'acceptation de l'organisation"}

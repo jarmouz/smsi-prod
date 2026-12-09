@@ -13,12 +13,12 @@ ALLOWED_EXT = {
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods",
     "png", "jpg", "jpeg", "gif", "webp", "svg",
     "txt", "csv", "log", "md", "json", "xml", "rtf", "docm", "xlsm", "odp", "vsdx",
-    "zip", "7z", "rar", "msg", "eml",
+    "zip", "7z", "rar", "msg", "eml", "vsd", "drawio", "bpmn",
 }
 
-ENTITIES = {"audit", "finding", "review", "document", "evidence", "incident", "awareness", "supplier", "competence", "continuity", "change", "processing", "aisystem", "bcplan", "itservice", "qmsprocess", "organigramme"}
+ENTITIES = {"audit", "finding", "review", "document", "evidence", "incident", "awareness", "supplier", "competence", "continuity", "change", "processing", "aisystem", "bcplan", "itservice", "qmsprocess", "organigramme", "cartographie", "logigramme"}
 # Types gérés par leurs propres routes (droits particuliers) : refusés par les routes génériques
-RESERVED = {"organigramme"}
+RESERVED = {"organigramme", "cartographie", "logigramme"}
 
 
 def allowed(filename):

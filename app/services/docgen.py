@@ -68,8 +68,10 @@ def _table(rows, widths=None):
             tcw = f'<w:tcW w:w="{widths[j]}" w:type="dxa"/>' if widths else ""
             shade = f'<w:shd w:val="clear" w:color="auto" w:fill="{_BLUE}"/>' if i == 0 else ""
             rpr = '<w:rPr><w:b/><w:color w:val="FFFFFF"/></w:rPr>' if i == 0 else ""
-            tcs.append(f'<w:tc><w:tcPr>{tcw}{shade}</w:tcPr><w:p><w:r>{rpr}'
-                       f'<w:t xml:space="preserve">{escape(str(v))}</w:t></w:r></w:p></w:tc>')
+            # retours à la ligne du texte conservés (étapes d'une fiche processus...)
+            text = "".join((f"<w:br/>" if k else "") + f'<w:t xml:space="preserve">{escape(line)}</w:t>'
+                           for k, line in enumerate(str(v).split("\n")))
+            tcs.append(f'<w:tc><w:tcPr>{tcw}{shade}</w:tcPr><w:p><w:r>{rpr}{text}</w:r></w:p></w:tc>')
         hdr = "<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>" if i == 0 else "<w:trPr><w:cantSplit/></w:trPr>"
         cells.append(f"<w:tr>{hdr}{''.join(tcs)}</w:tr>")
     border = "".join(f'<w:{b} w:val="single" w:sz="4" w:color="D1D5DB"/>'

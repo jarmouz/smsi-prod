@@ -1,15 +1,18 @@
-"""Qualité (ISO 9001:2015) : cartographie des processus (4.4), satisfaction client (9.1.2),
-réclamations clients. Accessible quand l'organisation a activé l'ISO 9001."""
+"""Processus et qualité. La cartographie et les fiches processus (4.4, commune à toutes les normes)
+sont toujours accessibles (3.27) ; la satisfaction client (9.1.2) et les réclamations demandent
+l'ISO 9001."""
 from datetime import datetime, date
 from functools import wraps
 
-from flask import Blueprint, render_template, request, redirect, url_for, flash, abort
-from flask_login import login_required
+import re
+
+from flask import Blueprint, render_template, request, redirect, url_for, flash, abort, send_file
+from flask_login import login_required, current_user
 
 from app.extensions import db
 from app.models import User, Risk, Document, Indicator, NonConformity
 from app.services.risk_links import risk_choices
-from app.models.quality import (QmsProcess, ProcessType, QmsProcessStatus, CustomerSurvey, SurveyMethod, Complaint,
+from app.models.quality import (QmsProcess, ProcessInteraction, ProcessType, QmsProcessStatus, CustomerSurvey, SurveyMethod, Complaint,
                                 ComplaintStatus, ComplaintSeverity)
 from app.services import attachments as att_svc
 from app.services import frameworks as fw_svc
@@ -18,6 +21,9 @@ from app.services.refs import next_ref
 
 bp = Blueprint("quality", __name__, url_prefix="/qualite")
 CODE = "ISO9001"
+MAP_FILE, FLOW_FILE = "cartographie", "logigramme"       # pièces jointes propres (routes dédiées)
+IMAGE_EXT = {"png", "jpg", "jpeg", "gif", "webp", "svg"}
+SCHEMA_EXT = IMAGE_EXT | {"pdf", "vsdx", "vsd", "pptx", "ppt", "docx", "xlsx", "drawio", "bpmn"}
 
 
 def _date(s):
@@ -58,36 +64,40 @@ def _ids(name):
 # --- Cartographie des processus ----------------------------------------------
 @bp.route("/processus")
 @login_required
-@norm_required
 def index():
     procs = QmsProcess.query.order_by(QmsProcess.sort_order, QmsProcess.ref).all()
     bands = {t: [p for p in procs if p.process_type == t and p.status != QmsProcessStatus.RETIRE] for t in ProcessType}
     live = [p for p in procs if p.status != QmsProcessStatus.RETIRE]
     stats = {"live": len(live), "no_pilot": sum(not p.pilot_id for p in live),
              "no_kpi": sum(not p.indicators for p in live), "gaps": sum(bool(p.gaps) for p in live)}
-    return render_template("quality/index.html", bands=bands, procs=procs, stats=stats, ProcessType=ProcessType)
+    from app.services.tenancy import current_org_id
+    maps = att_svc.get_for(MAP_FILE, current_org_id())
+    inter = (ProcessInteraction.query.join(QmsProcess, QmsProcess.id == ProcessInteraction.source_id)
+             .order_by(QmsProcess.sort_order, QmsProcess.ref).all())
+    return render_template("quality/index.html", bands=bands, procs=procs, stats=stats, ProcessType=ProcessType,
+                           maps=maps, image_ext=IMAGE_EXT, interactions=inter,
+                           live=[p for p in procs if p.status != QmsProcessStatus.RETIRE])
 
 
 @bp.route("/processus/<int:pid>")
 @login_required
-@norm_required
 def process_detail(pid):
     p = db.session.get(QmsProcess, pid) or abort(404)
-    upstream = [x for x in QmsProcess.query.all() if p in x.next_processes]
-    return render_template("quality/process_detail.html", p=p, upstream=upstream,
+    return render_template("quality/process_detail.html", p=p, image_ext=IMAGE_EXT,
+                           incoming=ProcessInteraction.query.filter_by(target_id=p.id).all(),
+                           outgoing=ProcessInteraction.query.filter_by(source_id=p.id).all(),
+                           flows=att_svc.get_for(FLOW_FILE, p.id),
                            attachments=att_svc.get_for("qmsprocess", p.id))
 
 
 @bp.route("/processus/nouveau", methods=["GET", "POST"])
 @editor_required
-@norm_required
 def process_create():
     return _process_form(None)
 
 
 @bp.route("/processus/<int:pid>/modifier", methods=["GET", "POST"])
 @editor_required
-@norm_required
 def process_edit(pid):
     return _process_form(db.session.get(QmsProcess, pid) or abort(404))
 
@@ -102,7 +112,8 @@ def _process_form(p):
                 p = QmsProcess(ref=next_ref(QmsProcess, "PRC", width=2, yearly=False))
                 db.session.add(p)
             p.name = name
-            for f in ("purpose", "inputs", "outputs", "beneficiaries", "resources", "activities", "notes"):
+            for f in ("purpose", "inputs", "outputs", "beneficiaries", "resources", "activities", "notes",
+                      "norm_refs", "hr_resources", "tech_resources", "financial_resources"):
                 setattr(p, f, (request.form.get(f) or "").strip() or None)
             p.process_type = ProcessType(request.form.get("process_type", "REALISATION"))
             p.status = QmsProcessStatus(request.form.get("status", "ACTIF"))
@@ -118,8 +129,14 @@ def _process_form(p):
             ids = _ids("document_ids")
             p.documents = Document.query.filter(Document.id.in_(ids)).all() if ids else []
             db.session.flush()
-            ids = [i for i in _ids("next_ids") if i != p.id]
-            p.next_processes = QmsProcess.query.filter(QmsProcess.id.in_(ids)).all() if ids else []
+            ids = {i for i in _ids("next_ids") if i != p.id}
+            ids = {x.id for x in QmsProcess.query.filter(QmsProcess.id.in_(ids)).all()} if ids else set()
+            for it in ProcessInteraction.query.filter_by(source_id=p.id).all():
+                if it.target_id not in ids:
+                    db.session.delete(it)                # interaction retirée
+                ids.discard(it.target_id)                # conservée avec son élément échangé
+            for tid in ids:
+                db.session.add(ProcessInteraction(source_id=p.id, target_id=tid))
             db.session.commit()
             flash(f"Processus {p.ref} enregistré.", "success")
             return redirect(url_for("quality.process_detail", pid=p.id))
@@ -128,6 +145,116 @@ def _process_form(p):
                            QmsProcessStatus=QmsProcessStatus, others=others,
                            indicators=Indicator.query.order_by(Indicator.ref).all(),
                            risks=risk_choices("QUALITE"), documents=Document.query.order_by(Document.ref).all())
+
+
+# --- Interactions décrites (3.27) ----------------------------------------------
+@bp.route("/processus/interactions", methods=["POST"])
+@editor_required
+def interaction_add():
+    src, tgt = (db.session.get(QmsProcess, request.form.get(k, type=int) or 0) for k in ("source_id", "target_id"))
+    element = (request.form.get("element") or "").strip()[:300] or None
+    if src is None or tgt is None or src.id == tgt.id:
+        flash("Choisissez deux processus différents.", "danger")
+    else:
+        it = ProcessInteraction.query.filter_by(source_id=src.id, target_id=tgt.id).first()
+        if it is None:
+            db.session.add(ProcessInteraction(source_id=src.id, target_id=tgt.id, element=element,
+                                              notes=(request.form.get("notes") or "").strip()[:500] or None))
+            flash(f"Interaction {src.ref} → {tgt.ref} ajoutée.", "success")
+        else:
+            it.element = element or it.element
+            flash(f"Interaction {src.ref} → {tgt.ref} mise à jour.", "success")
+        db.session.commit()
+    return redirect(request.form.get("next") or url_for("quality.index") + "#interactions")
+
+
+@bp.route("/processus/interactions/<int:iid>/supprimer", methods=["POST"])
+@editor_required
+def interaction_delete(iid):
+    it = db.session.get(ProcessInteraction, iid) or abort(404)
+    db.session.delete(it)
+    db.session.commit()
+    flash("Interaction supprimée.", "success")
+    return redirect(request.form.get("next") or url_for("quality.index") + "#interactions")
+
+
+# --- Cartographie et logigrammes déposés (3.27) -------------------------------------------
+def _own_file(att_id, kind):
+    from app.models import Attachment
+    from app.services.tenancy import current_org_id
+    att = db.session.get(Attachment, att_id)
+    if att is None or att.entity_type != kind:
+        abort(404)
+    if kind == MAP_FILE and att.entity_id != current_org_id():
+        abort(404)
+    if kind == FLOW_FILE and db.session.get(QmsProcess, att.entity_id) is None:
+        abort(404)
+    return att
+
+
+def _upload(kind, entity_id, back):
+    from app.services.audit_trail import log_event
+    f = request.files.get("file")
+    ext = (f.filename.rsplit(".", 1)[-1].lower() if f and "." in (f.filename or "") else "")
+    if f and f.filename and ext not in SCHEMA_EXT:
+        flash("Schéma attendu : image (PNG, JPG, SVG), PDF, Visio, PowerPoint, Word, Excel, draw.io ou BPMN.", "danger")
+        return redirect(back)
+    att, msg = att_svc.save_upload(f, kind, entity_id, current_user)
+    if att:
+        log_event("create", f"{'Cartographie des processus' if kind == MAP_FILE else 'Logigramme'} déposé(e) : {att.filename}")
+    flash(("Cartographie enregistrée." if kind == MAP_FILE else "Logigramme enregistré.") if att else msg,
+          "success" if att else "danger")
+    return redirect(back)
+
+
+@bp.route("/processus/cartographie", methods=["POST"])
+@editor_required
+def map_upload():
+    from app.services.tenancy import current_org_id
+    return _upload(MAP_FILE, current_org_id(), url_for("quality.index") + "#cartographie")
+
+
+@bp.route("/processus/<int:pid>/logigramme", methods=["POST"])
+@editor_required
+def flow_upload(pid):
+    p = db.session.get(QmsProcess, pid) or abort(404)
+    return _upload(FLOW_FILE, p.id, url_for("quality.process_detail", pid=p.id) + "#logigramme")
+
+
+@bp.route("/schema/<kind>/<int:att_id>/apercu")
+@login_required
+def schema_preview(kind, att_id):
+    """Image ou PDF affiché dans la page, jamais exécutable (en-têtes restrictifs)."""
+    import io
+    if kind not in (MAP_FILE, FLOW_FILE):
+        abort(404)
+    att = _own_file(att_id, kind)
+    if att.ext not in IMAGE_EXT | {"pdf"}:
+        abort(404)
+    try:
+        data = att_svc.read_bytes(att)
+    except Exception:  # noqa: BLE001
+        abort(404)
+    mime = {"svg": "image/svg+xml", "pdf": "application/pdf", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+            "png": "image/png", "gif": "image/gif", "webp": "image/webp"}[att.ext]
+    resp = send_file(io.BytesIO(data), mimetype=mime, download_name=att.filename, as_attachment=False)
+    if att.ext != "pdf":
+        resp.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+    resp.headers["Cache-Control"] = "private, max-age=300"
+    return resp
+
+
+@bp.route("/schema/<kind>/<int:att_id>/supprimer", methods=["POST"])
+@editor_required
+def schema_delete(kind, att_id):
+    if kind not in (MAP_FILE, FLOW_FILE):
+        abort(404)
+    att = _own_file(att_id, kind)
+    back = (url_for("quality.index") + "#cartographie" if kind == MAP_FILE
+            else url_for("quality.process_detail", pid=att.entity_id) + "#logigramme")
+    att_svc.delete_attachment(att)
+    flash("Schéma supprimé.", "success")
+    return redirect(back)
 
 
 # --- Satisfaction client ------------------------------------------------------

@@ -35,7 +35,7 @@ class ProcessType(_Labelled):
 
     @staticmethod
     def _labels():
-        return {"MANAGEMENT": "Processus de management", "REALISATION": "Processus de réalisation",
+        return {"MANAGEMENT": "Processus de pilotage (management)", "REALISATION": "Processus métier (réalisation)",
                 "SUPPORT": "Processus support"}
 
 
@@ -64,6 +64,25 @@ qms_process_documents = db.Table(
     db.Column("process_id", db.Integer, db.ForeignKey("qms_processes.id", ondelete="CASCADE"), primary_key=True),
     db.Column("document_id", db.Integer, db.ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True),
 )
+# Interactions décrites (3.27) : processus source -> processus destinataire, élément échangé.
+# Remplace qms_process_links (recopiée puis vidée par upgrade-db).
+class ProcessInteraction(TenantMixin, db.Model):
+    __tablename__ = "process_interactions"
+    __table_args__ = (db.UniqueConstraint("source_id", "target_id", name="uq_process_interactions"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    source_id = db.Column(db.Integer, db.ForeignKey("qms_processes.id", ondelete="CASCADE"), nullable=False, index=True)
+    target_id = db.Column(db.Integer, db.ForeignKey("qms_processes.id", ondelete="CASCADE"), nullable=False, index=True)
+    element = db.Column(db.String(300), nullable=True)        # élément échangé
+    notes = db.Column(db.String(500), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    source = db.relationship("QmsProcess", foreign_keys=[source_id])
+    target = db.relationship("QmsProcess", foreign_keys=[target_id])
+
+
+process_interactions = ProcessInteraction.__table__
+
 qms_process_links = db.Table(            # interactions : processus clients (en aval)
     "qms_process_links",
     db.Column("process_id", db.Integer, db.ForeignKey("qms_processes.id", ondelete="CASCADE"), primary_key=True),
@@ -88,6 +107,11 @@ class QmsProcess(TenantMixin, db.Model):
     beneficiaries = db.Column(db.Text, nullable=True)                          # clients du processus
     resources = db.Column(db.Text, nullable=True)
     activities = db.Column(db.Text, nullable=True)                             # principales activités
+    # Fiche processus (manuel des processus, 3.27)
+    norm_refs = db.Column(db.Text, nullable=True)                              # références normatives
+    hr_resources = db.Column(db.Text, nullable=True)                           # effectifs, compétences, rôles
+    tech_resources = db.Column(db.Text, nullable=True)                         # matériels, logiciels, infrastructures
+    financial_resources = db.Column(db.Text, nullable=True)                    # budget, moyens financiers
     status = _enum(QmsProcessStatus, QmsProcessStatus.ACTIF, nullable=False, index=True)
     sort_order = db.Column(db.Integer, default=0, nullable=False)
     last_review = db.Column(db.Date, nullable=True)
@@ -100,9 +124,14 @@ class QmsProcess(TenantMixin, db.Model):
     indicators = db.relationship("Indicator", secondary=qms_process_indicators)
     risks = db.relationship("Risk", secondary=qms_process_risks)
     documents = db.relationship("Document", secondary=qms_process_documents)
-    next_processes = db.relationship("QmsProcess", secondary=qms_process_links,
-                                     primaryjoin=id == qms_process_links.c.process_id,
-                                     secondaryjoin=id == qms_process_links.c.next_id)
+    next_processes = db.relationship("QmsProcess", secondary=process_interactions, viewonly=True,
+                                     primaryjoin=id == process_interactions.c.source_id,
+                                     secondaryjoin=id == process_interactions.c.target_id,
+                                     order_by="QmsProcess.ref")
+    prev_processes = db.relationship("QmsProcess", secondary=process_interactions, viewonly=True,
+                                     primaryjoin=id == process_interactions.c.target_id,
+                                     secondaryjoin=id == process_interactions.c.source_id,
+                                     order_by="QmsProcess.ref")
 
     @property
     def title(self):

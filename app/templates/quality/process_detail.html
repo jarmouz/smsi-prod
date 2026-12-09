@@ -7,21 +7,47 @@
 {% if p.gaps %}<div class="flash flash--warning" style="margin:0 0 14px;">Points à traiter : {{ p.gaps|join(', ') }}.</div>{% endif %}
 <div class="detail-grid">
   <div class="stack">
-    <div class="panel"><div class="panel__head"><h2>Fiche processus</h2></div><div class="panel__body"><div class="meta-list">
-      <div><span>Type</span><b>{{ p.process_type.label }}</b></div>
-      <div><span>Finalité</span><b style="white-space:pre-line;">{{ p.purpose or '-' }}</b></div>
-      <div><span>Pilote</span><b>{{ p.pilot.name if p.pilot else '-' }}</b></div>
-      <div><span>Éléments d'entrée</span><b style="white-space:pre-line;">{{ p.inputs or '-' }}</b></div>
-      <div><span>Principales activités</span><b style="white-space:pre-line;">{{ p.activities or '-' }}</b></div>
-      <div><span>Éléments de sortie</span><b style="white-space:pre-line;">{{ p.outputs or '-' }}</b></div>
-      <div><span>Bénéficiaires</span><b style="white-space:pre-line;">{{ p.beneficiaries or '-' }}</b></div>
-      <div><span>Ressources</span><b style="white-space:pre-line;">{{ p.resources or '-' }}</b></div>
-      {% if p.notes %}<div><span>Notes</span><b style="white-space:pre-line;">{{ p.notes }}</b></div>{% endif %}
-    </div></div></div>
-    <div class="panel"><div class="panel__head"><h2>Interactions</h2></div><div class="panel__body"><div class="meta-list">
-      <div><span>Reçoit de</span><b>{% for x in upstream %}<a href="{{ url_for('quality.process_detail', pid=x.id) }}">{{ x.ref }} {{ x.name }}</a>{{ ', ' if not loop.last }}{% else %}-{% endfor %}</b></div>
-      <div><span>Alimente</span><b>{% for x in p.next_processes %}<a href="{{ url_for('quality.process_detail', pid=x.id) }}">{{ x.ref }} {{ x.name }}</a>{{ ', ' if not loop.last }}{% else %}-{% endfor %}</b></div>
-    </div></div></div>
+    <div class="panel"><div class="panel__head"><h2>Fiche processus</h2><div class="spacer"></div><a class="btn btn--subtle btn--sm" href="{{ url_for('soa.export', kind='processus', fmt='docx', pid=p.id) }}">Fiche Word</a></div><div class="panel__body--flush"><div class="table-wrap">
+      <table class="grid fiche" data-nopage>
+        <thead><tr><th style="width:200px;">Rubrique</th><th>Informations</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Identification du processus</th><td><div class="meta-list">
+            <div><span>Référence</span><b>{{ p.ref }}</b></div><div><span>Intitulé</span><b>{{ p.name }}</b></div>
+            <div><span>Type</span><b>{{ p.process_type.label }}</b></div><div><span>Pilote</span><b>{{ p.pilot.name if p.pilot else '-' }}</b></div>
+            <div><span>Finalité</span><b style="white-space:pre-line;">{{ p.purpose or '-' }}</b></div>
+            <div><span>Références normatives</span><b>{{ p.norm_refs or '-' }}</b></div></div></td></tr>
+          <tr><th scope="row">Éléments d'entrée et de sortie</th><td><div class="meta-list">
+            <div><span>Entrées</span><b style="white-space:pre-line;">{{ p.inputs or '-' }}</b></div>
+            <div><span>Sorties</span><b style="white-space:pre-line;">{{ p.outputs or '-' }}</b></div>
+            <div><span>Bénéficiaires</span><b style="white-space:pre-line;">{{ p.beneficiaries or '-' }}</b></div></div></td></tr>
+          <tr><th scope="row">Étapes du processus</th><td style="white-space:pre-line;font-size:12.5px;">{{ p.activities or '-' }}</td></tr>
+          <tr><th scope="row">Ressources humaines</th><td style="white-space:pre-line;font-size:12.5px;">{{ p.hr_resources or '-' }}</td></tr>
+          <tr><th scope="row">Ressources techniques</th><td style="white-space:pre-line;font-size:12.5px;">{{ p.tech_resources or '-' }}</td></tr>
+          <tr><th scope="row">Ressources financières</th><td style="white-space:pre-line;font-size:12.5px;">{{ p.financial_resources or '-' }}</td></tr>
+          {% if p.resources %}<tr><th scope="row">Ressources (général)</th><td style="white-space:pre-line;font-size:12.5px;">{{ p.resources }}</td></tr>{% endif %}
+          {% if p.notes %}<tr><th scope="row">Notes</th><td style="white-space:pre-line;font-size:12.5px;">{{ p.notes }}</td></tr>{% endif %}
+        </tbody>
+      </table></div></div></div>
+    <div class="panel" id="logigramme"><div class="panel__head"><h2>Logigramme</h2>{% if flows %}<span class="muted" style="font-size:11.5px;">version du {{ flows[0].uploaded_at|d }}</span>{% endif %}</div><div class="panel__body stack">
+      {% if flows %}{% set f = flows[0] %}
+        {% if f.ext in image_ext %}<a class="org-chart" href="{{ url_for('quality.schema_preview', kind='logigramme', att_id=f.id) }}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="{{ url_for('quality.schema_preview', kind='logigramme', att_id=f.id) }}" alt="Logigramme du processus {{ p.ref }}"></a>
+        {% elif f.ext == 'pdf' %}<iframe class="org-chart org-chart--pdf" src="{{ url_for('quality.schema_preview', kind='logigramme', att_id=f.id) }}" title="Logigramme du processus {{ p.ref }}"></iframe>
+        {% else %}<p style="font-size:12.5px;margin:0;"><span class="filetag filetag--{{ f.ext }}">{{ f.ext }}</span> <a href="{{ url_for('attachments.download', att_id=f.id) }}">{{ f.filename }}</a> <span class="muted">: à télécharger (déposez une image ou un PDF pour l'afficher ici).</span></p>{% endif %}
+        {% if flows|length > 1 %}<details><summary class="muted" style="font-size:12px;cursor:pointer;">Versions précédentes ({{ flows|length - 1 }})</summary>{% for a in flows[1:] %}<div style="font-size:12.5px;"><a href="{{ url_for('attachments.download', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">{{ a.uploaded_at|d }}</span></div>{% endfor %}</details>{% endif %}
+        {% if current_user.can_edit %}<form method="post" action="{{ url_for('quality.schema_delete', kind='logigramme', att_id=f.id) }}" onsubmit="return confirm('Supprimer ce logigramme ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer cette version</button></form>{% endif %}
+      {% else %}<p class="muted" style="font-size:12.5px;margin:0;">Aucun logigramme.</p>{% endif %}
+      {% if current_user.can_edit %}<form method="post" action="{{ url_for('quality.flow_upload', pid=p.id) }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="file" name="file" required aria-label="Fichier du logigramme" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.vsdx,.vsd,.pptx,.ppt,.docx,.xlsx,.drawio,.bpmn" style="flex:1 1 200px;min-width:0;font-size:12.5px;">
+        <button class="btn btn--subtle btn--sm" type="submit">{{ 'Remplacer' if flows else 'Déposer' }} le logigramme</button></form>{% endif %}
+    </div></div>
+    <div class="panel" id="interactions"><div class="panel__head"><h2>Interactions</h2></div><div class="panel__body--flush"><div class="table-wrap"><table class="grid" data-nopage>
+      <thead><tr><th style="width:90px;">Sens</th><th>Processus</th><th>Élément échangé</th></tr></thead>
+      <tbody>
+        {% for it in incoming %}<tr><td class="muted" style="font-size:12px;">Reçoit de</td><td><a href="{{ url_for('quality.process_detail', pid=it.source.id) }}">{{ it.source.ref }} {{ it.source.name }}</a></td><td style="font-size:12.5px;">{{ it.element or '-' }}</td></tr>{% endfor %}
+        {% for it in outgoing %}<tr><td class="muted" style="font-size:12px;">Alimente</td><td><a href="{{ url_for('quality.process_detail', pid=it.target.id) }}">{{ it.target.ref }} {{ it.target.name }}</a></td><td style="font-size:12.5px;">{{ it.element or '-' }}</td></tr>{% endfor %}
+        {% if not incoming and not outgoing %}<tr><td colspan="3" class="muted" style="padding:12px 16px;font-size:12.5px;">Aucune interaction décrite.</td></tr>{% endif %}
+      </tbody></table></div></div></div>
     {{ attachments_panel('qmsprocess', p.id, attachments, current_user.can_edit) }}
   </div>
   <div class="stack">

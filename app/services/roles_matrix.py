@@ -53,6 +53,7 @@ MATRIX = [
          _with(_EDIT, AUDITEUR="S'il est désigné pour analyser l'indicateur",
                LECTEUR="S'il est désigné pour analyser l'indicateur")),
         ("Créer et modifier les exigences légales et contractuelles", _EDIT),
+        ("Processus : fiches, interactions, cartographie et logigrammes déposés, imports Excel", _EDIT),
     ]),
     ("Risques et opportunités", [
         ("Créer et modifier les risques, les opportunités et leurs liens", _EDIT),

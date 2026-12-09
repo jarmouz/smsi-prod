@@ -152,7 +152,9 @@ def preview(kind, token):
         stats, counts = importer.apply(st)
         db.session.commit()
         done = ", ".join(f"{n} {lbl}" for lbl, n in (("créé(s)", stats.get("create", 0)),
-                                                       ("mis à jour", stats.get("update", 0))) if n) or "aucune modification"
+                                                       ("mis à jour", stats.get("update", 0)),
+                                                       ("processus créé(s)", stats.get("processes", 0))) if n) \
+            or "aucune modification"
         log_event("import", f"Import {spec['title']} depuis « {st['filename']} » : {done}"
                   + (f", {counts['error']} ligne(s) en erreur ignorée(s)" if counts["error"] else ""))
         importer.discard(token)
@@ -183,7 +185,8 @@ def template(kind):
     _spec(kind)
     name = {"dda": "dda_actuelle_modele_import.xlsx", "actifs": "modele_import_actifs.xlsx",
             "risques": "modele_import_risques.xlsx", "fournisseurs": "modele_import_fournisseurs.xlsx",
-            "incidents": "modele_import_incidents.xlsx"}[kind]
+            "incidents": "modele_import_incidents.xlsx", "processus": "modele_import_processus.xlsx",
+            "interactions": "modele_import_interactions.xlsx"}[kind]
     return Response(importer.template_xlsx(kind),
                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f"attachment; filename={name}"})

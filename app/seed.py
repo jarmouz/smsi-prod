@@ -220,6 +220,17 @@ UPGRADE_DDL = [
     "ALTER TABLE documents ADD COLUMN IF NOT EXISTS validated_at TIMESTAMP NULL",
     "ALTER TABLE document_versions ADD COLUMN IF NOT EXISTS validated_by_id INTEGER NULL REFERENCES users(id)",
     "ALTER TABLE document_versions ADD COLUMN IF NOT EXISTS validated_at TIMESTAMP NULL",
+    # Processus (3.27) : fiche complète ; interactions décrites (table créée par create_all) reprises
+    # des anciens liens, qui sont ensuite vidés (relance sans effet)
+    "ALTER TABLE qms_processes ADD COLUMN IF NOT EXISTS norm_refs TEXT NULL",
+    "ALTER TABLE qms_processes ADD COLUMN IF NOT EXISTS hr_resources TEXT NULL",
+    "ALTER TABLE qms_processes ADD COLUMN IF NOT EXISTS tech_resources TEXT NULL",
+    "ALTER TABLE qms_processes ADD COLUMN IF NOT EXISTS financial_resources TEXT NULL",
+    "INSERT INTO process_interactions (organization_id, source_id, target_id, created_at) "
+    "SELECT p.organization_id, l.process_id, l.next_id, now() FROM qms_process_links l "
+    "JOIN qms_processes p ON p.id = l.process_id "
+    "WHERE NOT EXISTS (SELECT 1 FROM process_interactions i WHERE i.source_id = l.process_id AND i.target_id = l.next_id)",
+    "DELETE FROM qms_process_links",
 ]
 
 # Tables rattachées à une organisation (voir TenantMixin)

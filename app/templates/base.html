@@ -106,6 +106,7 @@
       {{ nav_link('dashboard.home', 'grid', 'Tableau de bord') }}
       {{ nav_group('pilotage', 'Pilotage', [
         ('context.index', 'compass', 'Contexte et périmètre'),
+        ('quality.index', 'layers', 'Processus'),
         ('objectives.index', 'target', 'Objectifs et indicateurs'),
         ('requirements.index', 'scale', 'Exigences légales'),
         ('reviews.index', 'gavel', 'Revue de direction'),
@@ -130,7 +131,6 @@
       {%- endif %}
       {%- if 'ISO9001' in _fw_codes %}
       {{ nav_group('qualite', 'Qualité', [
-        ('quality.index', 'layers', 'Cartographie des processus'),
         ('quality.surveys', 'people', 'Satisfaction client'),
         ('quality.complaints', 'alert', 'Réclamations clients'),
       ]) }}

@@ -10,6 +10,7 @@ from urllib.parse import quote
 from flask import Response, request
 from flask_login import current_user
 
+from app.extensions import db
 from app.models import Control, Risk
 from app.services import docgen, importer, inventory, risk_criteria
 from app.services import onlyoffice as oo
@@ -251,6 +252,71 @@ def context_sections():
     return out
 
 
+def _process_scope():
+    from flask import request, has_request_context
+    from app.models.quality import QmsProcess, QmsProcessStatus
+    pid = request.args.get("pid", type=int) if has_request_context() else None
+    if pid:
+        p = db.session.get(QmsProcess, pid)
+        return [p] if p else []
+    return [p for p in QmsProcess.query.order_by(QmsProcess.sort_order, QmsProcess.ref).all()
+            if p.status != QmsProcessStatus.RETIRE]
+
+
+def _process_meta():
+    procs = _process_scope()
+    from flask import request, has_request_context
+    if has_request_context() and request.args.get("pid") and procs:
+        return f"Fiche processus {procs[0].ref} - {procs[0].name}", "Chapitre 4.4 des normes de systèmes de management"
+    return "Manuel des processus", "Chapitre 4.4 des normes de systèmes de management"
+
+
+def process_sections():
+    """Cartographie, interactions, puis une fiche par processus (Rubrique / Informations)."""
+    from app.models.quality import ProcessInteraction
+    procs = _process_scope()
+    single = len(procs) == 1 and procs and __import__("flask").request.args.get("pid")
+    out = []
+    if not single:
+        carto = [["Réf.", "Processus", "Type", "Pilote", "Finalité", "Références normatives"]]
+        for p in procs:
+            carto.append([p.ref, p.name, p.process_type.label, p.pilot.name if p.pilot else "", p.purpose or "",
+                          p.norm_refs or ""])
+        out.append(("Cartographie des processus", carto, [900, 2800, 2200, 1800, 4870, 2000]))
+        ids = {p.id for p in procs}
+        inter = [["Processus source", "Processus destinataire", "Élément échangé"]]
+        for it in ProcessInteraction.query.all():
+            if it.source_id in ids or it.target_id in ids:
+                inter.append([f"{it.source.ref} {it.source.name}", f"{it.target.ref} {it.target.name}", it.element or ""])
+        if len(inter) > 1:
+            out.append(("Interactions entre processus", inter, [4500, 4500, 5570]))
+    for p in procs:
+        ins = ProcessInteraction.query.filter_by(target_id=p.id).all()
+        outs = ProcessInteraction.query.filter_by(source_id=p.id).all()
+        rows = [["Rubrique", "Informations"],
+                ["Identification du processus",
+                 f"Référence : {p.ref}\nIntitulé : {p.name}\nType : {p.process_type.label}\n"
+                 f"Pilote : {p.pilot.name if p.pilot else '-'}\nFinalité : {p.purpose or '-'}\n"
+                 f"Références normatives : {p.norm_refs or '-'}"],
+                ["Éléments d'entrée", p.inputs or "-"], ["Étapes du processus", p.activities or "-"],
+                ["Éléments de sortie", p.outputs or "-"], ["Bénéficiaires", p.beneficiaries or "-"],
+                ["Ressources humaines", p.hr_resources or "-"], ["Ressources techniques", p.tech_resources or "-"],
+                ["Ressources financières", p.financial_resources or "-"]]
+        if p.resources:
+            rows.append(["Ressources (général)", p.resources])
+        rows += [["Interactions", "\n".join([f"Reçoit de {i.source.ref} {i.source.name}" + (f" : {i.element}" if i.element else "")
+                                             for i in ins] + [f"Alimente {i.target.ref} {i.target.name}"
+                                                              + (f" : {i.element}" if i.element else "") for i in outs]) or "-"],
+                 ["Indicateurs", "\n".join(f"{k.ref} {k.name}" for k in p.indicators) or "-"],
+                 ["Risques et opportunités", "\n".join(f"{r.ref} {r.title}" for r in p.risks) or "-"],
+                 ["Documents", "\n".join(f"{d.ref} {d.title}" for d in p.documents) or "-"],
+                 ["Revue", f"Dernière : {_d(p.last_review) or '-'} ; prochaine : {_d(p.next_review) or '-'}"]]
+        out.append((f"Fiche {p.ref} - {p.name}"[:80], rows, [3200, 11370]))
+    if not out:
+        out.append(("Processus", [["Information"], ["Aucun processus décrit."]], [14570]))
+    return out
+
+
 def indicator_sections():
     from app.models import Objective, Indicator
     objs = [["Réf.", "Objectif", "Ce qui sera fait", "Ressources", "Responsable", "Échéance", "Évaluation", "Statut"]]
@@ -324,6 +390,8 @@ def requirement_sections():
 DOCS.update({
     "contexte": {"title": "Contexte, parties intéressées et périmètre", "sections": context_sections,
                  "clause": "Chapitres 4.1 à 4.3 des normes de systèmes de management", "approver": "Direction", "criteria": False},
+    "processus": {"title": "Manuel des processus", "meta": _process_meta, "sections": process_sections,
+                  "clause": "Chapitre 4.4 des normes de systèmes de management", "approver": "Direction", "criteria": False},
     "indicateurs": {"title": "Objectifs et indicateurs", "sections": indicator_sections,
                     "clause": "Chapitres 6.2 et 9.1 des normes de systèmes de management", "approver": "RSSI", "criteria": False},
     "non-conformites": {"title": "Registre des non-conformités", "sections": nc_sections,

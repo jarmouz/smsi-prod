@@ -378,6 +378,28 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Processus et manuel des processus, lot F des retours BFI (3.27.0)
+
+- **Processus** (menu Pilotage) : cartographie et fiches accessibles quelle que soit la norme
+  (exigence 4.4 commune), et plus seulement avec l'ISO 9001. Types renommés : pilotage
+  (management), métier (réalisation), support.
+- **Fiche processus** au format du manuel : identification (référence, intitulé, type,
+  pilote, finalité, références normatives), entrées et sorties, étapes, ressources
+  humaines, techniques et financières, interactions, indicateurs, risques, documents ;
+  **logigramme** déposé (image, PDF, Visio, PowerPoint, draw.io, BPMN) et affiché sur la
+  fiche ; export Word d'une fiche.
+- **Cartographie déposée** : votre propre schéma (mêmes formats) affiché au-dessus de la
+  cartographie construite à partir des fiches ; versions précédentes conservées.
+- **Interactions** : processus source, destinataire et élément échangé, saisis dans un
+  tableau ou **importés depuis Excel** (processus reconnus par référence ou intitulé ;
+  processus inconnu créé « en cours de définition »). Les anciens liens « alimente » sont
+  repris automatiquement.
+- **Import des processus** depuis Excel (fiches complètes) et export **Manuel des
+  processus** (Word, PDF, Excel) : cartographie, interactions, puis une fiche par processus.
+- Exigence 4.4 de chaque norme : preuve « cartographie, fiches et interactions ».
+- Les tableaux Word conservent les retours à la ligne des cellules.
+- Démonstration Fictivia : huit processus complets et dix interactions.
+
 ### Multi-normes du contexte et des objectifs, lot E des retours BFI (3.26.0)
 
 - Enjeux, parties intéressées, objectifs et indicateurs se rattachent aux normes actives

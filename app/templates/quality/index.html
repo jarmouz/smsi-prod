@@ -1,7 +1,8 @@
 {% extends 'base.html' %}
-{% block title %}Cartographie des processus - {{ APP_NAME }}{% endblock %}
-{% block heading %}Cartographie des processus{% endblock %}
-{% block topactions %}{% if current_user.can_edit %}<a href="{{ url_for('quality.process_create') }}" class="btn btn--primary btn--sm">+ Processus</a>{% endif %}{% endblock %}
+{% from 'partials/macros.html' import export_menu with context %}
+{% block title %}Processus - {{ APP_NAME }}{% endblock %}
+{% block heading %}Système de management et processus{% endblock %}
+{% block topactions %}{{ export_menu([('processus', 'Manuel des processus')]) }} {% if current_user.can_edit %}<a href="{{ url_for('imports.upload', kind='processus') }}" class="btn btn--subtle btn--sm">Importer des processus</a> <a href="{{ url_for('imports.upload', kind='interactions') }}" class="btn btn--subtle btn--sm">Importer des interactions</a> <a href="{{ url_for('quality.process_create') }}" class="btn btn--primary btn--sm">+ Processus</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">
   <div class="kpi kpi--total"><div class="kpi__label">Processus</div><div class="kpi__value">{{ stats.live }}</div><div class="kpi__sub">en vigueur ou en définition</div></div>
@@ -29,7 +30,45 @@
   </section>
   {% endfor %}
 </div>
+
+<div class="panel" id="cartographie" style="margin-top:16px;">
+  <div class="panel__head"><h2>Cartographie déposée</h2>{% if maps %}<span class="muted" style="font-size:11.5px;">version du {{ maps[0].uploaded_at|d }}</span><div class="spacer"></div><a class="btn btn--subtle btn--sm" href="{{ url_for('attachments.download', att_id=maps[0].id) }}">Télécharger</a>{% endif %}</div>
+  <div class="panel__body stack">
+    {% if maps %}{% set m = maps[0] %}
+      {% if m.ext in image_ext %}<a class="org-chart" href="{{ url_for('quality.schema_preview', kind='cartographie', att_id=m.id) }}" target="_blank" rel="noopener" title="Ouvrir en grand"><img src="{{ url_for('quality.schema_preview', kind='cartographie', att_id=m.id) }}" alt="Cartographie des processus ({{ m.filename }})"></a>
+      {% elif m.ext == 'pdf' %}<iframe class="org-chart org-chart--pdf" src="{{ url_for('quality.schema_preview', kind='cartographie', att_id=m.id) }}" title="Cartographie des processus ({{ m.filename }})"></iframe>
+      {% else %}<p style="font-size:12.5px;margin:0;"><span class="filetag filetag--{{ m.ext }}">{{ m.ext }}</span> <a href="{{ url_for('attachments.download', att_id=m.id) }}">{{ m.filename }}</a> <span class="muted">: à télécharger (déposez une image ou un PDF pour l'afficher ici).</span></p>{% endif %}
+      {% if maps|length > 1 %}<details><summary class="muted" style="font-size:12px;cursor:pointer;">Versions précédentes ({{ maps|length - 1 }})</summary>{% for a in maps[1:] %}<div style="font-size:12.5px;"><a href="{{ url_for('attachments.download', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">{{ a.uploaded_at|d }}</span>{% if current_user.can_edit %} <form method="post" action="{{ url_for('quality.schema_delete', kind='cartographie', att_id=a.id) }}" style="display:inline;" onsubmit="return confirm('Supprimer cette version ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer</button></form>{% endif %}</div>{% endfor %}</details>{% endif %}
+    {% else %}<p class="muted" style="font-size:12.5px;margin:0;">Vous pouvez déposer votre propre schéma de cartographie (image, PDF, Visio, PowerPoint, draw.io, BPMN) ; la cartographie ci-dessus est construite à partir des fiches.</p>{% endif %}
+    {% if current_user.can_edit %}<form method="post" action="{{ url_for('quality.map_upload') }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="file" name="file" required aria-label="Fichier de la cartographie" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.vsdx,.vsd,.pptx,.ppt,.docx,.xlsx,.drawio,.bpmn" style="flex:1 1 200px;min-width:0;font-size:12.5px;">
+      <button class="btn btn--subtle btn--sm" type="submit">{{ 'Remplacer' if maps else 'Déposer' }} la cartographie</button></form>{% endif %}
+  </div>
+</div>
+
+<div class="panel" id="interactions" style="margin-top:16px;">
+  <div class="panel__head"><h2>Interactions entre processus</h2><span class="rail__badge">{{ interactions|length }}</span></div>
+  <div class="panel__body--flush"><div class="table-wrap"><table class="grid" data-search>
+    <thead><tr><th>Processus source</th><th style="width:30px;"></th><th>Processus destinataire</th><th>Élément échangé</th>{% if current_user.can_edit %}<th style="width:50px;"></th>{% endif %}</tr></thead>
+    <tbody>{% for it in interactions %}<tr>
+      <td><a href="{{ url_for('quality.process_detail', pid=it.source.id) }}">{{ it.source.ref }} {{ it.source.name }}</a></td><td class="muted">→</td>
+      <td><a href="{{ url_for('quality.process_detail', pid=it.target.id) }}">{{ it.target.ref }} {{ it.target.name }}</a></td>
+      <td style="font-size:12.5px;">{{ it.element or '-' }}{% if it.notes %}<div class="muted" style="font-size:11px;">{{ it.notes }}</div>{% endif %}</td>
+      {% if current_user.can_edit %}<td><form method="post" action="{{ url_for('quality.interaction_delete', iid=it.id) }}" onsubmit="return confirm('Supprimer cette interaction ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit" title="Supprimer">×</button></form></td>{% endif %}
+    </tr>{% else %}<tr><td colspan="5" class="muted" style="padding:12px 16px;font-size:12.5px;">Aucune interaction : ajoutez-les ci-dessous ou importez un fichier Excel (processus source, destinataire, élément échangé).</td></tr>{% endfor %}</tbody>
+  </table></div></div>
+  {% if current_user.can_edit and live|length > 1 %}
+  <form method="post" action="{{ url_for('quality.interaction_add') }}" class="type-row" style="border-top:1px solid var(--line);padding:10px 16px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <select name="source_id" aria-label="Processus source" style="flex:1 1 180px;min-width:0;">{% for x in live %}<option value="{{ x.id }}">{{ x.ref }} - {{ x.name }}</option>{% endfor %}</select>
+    <span class="muted">→</span>
+    <select name="target_id" aria-label="Processus destinataire" style="flex:1 1 180px;min-width:0;">{% for x in live %}<option value="{{ x.id }}" {{ 'selected' if loop.index == 2 }}>{{ x.ref }} - {{ x.name }}</option>{% endfor %}</select>
+    <input type="text" name="element" maxlength="300" placeholder="Élément échangé (ex. bon de commande validé)" aria-label="Élément échangé" style="flex:2 1 220px;min-width:0;">
+    <button class="btn btn--subtle btn--sm" type="submit">+ Ajouter</button>
+  </form>{% endif %}
+</div>
 {% set retired = procs|selectattr('status.value', 'equalto', 'RETIRE')|list %}
 {% if retired %}<p class="muted" style="font-size:12px;margin-top:10px;">Processus retirés : {% for p in retired %}<a href="{{ url_for('quality.process_detail', pid=p.id) }}">{{ p.ref }} {{ p.name }}</a>{{ ', ' if not loop.last }}{% endfor %}.</p>{% endif %}
-{% if not procs %}<div class="empty" style="margin-top:14px;"><h3>Aucun processus</h3><p>Décrivez les processus du système de management de la qualité : finalité, pilote, entrées et sorties, ressources, indicateurs, risques et interactions (ISO 9001 §4.4).</p></div>{% endif %}
+{% if not procs %}<div class="empty" style="margin-top:14px;"><h3>Aucun processus</h3><p>Décrivez les processus du système de management de la qualité : finalité, pilote, entrées et sorties, ressources, indicateurs, risques et interactions (§4.4 des normes de systèmes de management).</p></div>{% endif %}
 {% endblock %}

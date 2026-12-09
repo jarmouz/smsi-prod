@@ -768,6 +768,80 @@ SECURITY_ONLY_ISSUES = ["Hausse des attaques par rançongiciel visant les édite
                         "Pénurie de compétences en cybersécurité", "Culture sécurité encore inégale selon les équipes"]
 SECURITY_ONLY_PARTIES = ["ANCS (Agence nationale de la cybersécurité)", "Assureur cyber"]
 
+# Processus (3.27) : (type, intitulé, pilote, finalité, références normatives, entrées, étapes, sorties, bénéficiaires,
+# RH, techniques, financières, indicateurs (noms), documents (réf.))
+QMS_PROCESSES = [
+    ("MANAGEMENT", "Pilotage du système de management", "rssi",
+     "Définir les orientations, fixer les objectifs et s'assurer de l'efficacité du système de management.",
+     "ISO/IEC 27001 §4 à 6, 9.3 ; ISO 9001 §5, 6, 9.3 ; ISO/IEC 20000-1 §5, 6, 9.3",
+     "Orientations stratégiques, résultats des indicateurs et des audits, exigences des parties intéressées",
+     "1. Analyse du contexte et des risques\n2. Fixation des objectifs\n3. Suivi des indicateurs en comité\n"
+     "4. Revue de direction semestrielle\n5. Décisions d'amélioration",
+     "Politique, objectifs, plan d'actions, compte rendu de revue de direction", "Direction, ensemble des processus",
+     "Direction générale, RSSI, pilotes de processus", "Integra, tableau de bord", "Budget du système de management (15 k€ / an)",
+     [], ["DOC-001", "DOC-002"]),
+    ("REALISATION", "Vente et contractualisation", "dg",
+     "Transformer les besoins des clients en contrats et accords de niveau de service maîtrisés.",
+     "ISO 9001 §8.2 ; ISO/IEC 20000-1 §8.3.3",
+     "Demande ou appel d'offres d'un client", "1. Qualification du besoin\n2. Proposition et revue du contrat\n"
+     "3. Annexe sécurité et accord de niveau de service\n4. Signature",
+     "Contrat signé, accord de niveau de service, annexe sécurité", "Clients",
+     "2 commerciaux, 1 juriste", "CRM, modèles de contrats", "Budget commercial", [], []),
+    ("REALISATION", "Paramétrage et production de la paie", "dsi",
+     "Produire chaque mois des bulletins de paie exacts et confidentiels pour les clients.",
+     "ISO 9001 §8.5 ; ISO/IEC 27001 A.8.3, A.8.12",
+     "Contrat et paramétrage client, variables de paie du mois",
+     "1. Import des variables\n2. Calcul\n3. Contrôles automatiques avant émission\n4. Validation par le client\n"
+     "5. Émission et archivage", "Bulletins, déclarations sociales, journaux de paie", "Clients et leurs salariés",
+     "8 gestionnaires de paie, double contrôle des nouveaux", "Plateforme SaaS, outil de contrôle",
+     "Budget de l'équipe paie", ["Bulletins corrigés après émission"], []),
+    ("REALISATION", "Support et gestion des demandes", "dsi",
+     "Traiter les demandes et incidents des clients dans les délais de l'accord de service.",
+     "ISO/IEC 20000-1 §8.6 ; ISO 9001 §8.2.1",
+     "Tickets du portail de support", "1. Enregistrement et qualification\n2. Résolution ou escalade (niveau 3 éditeur)\n"
+     "3. Clôture avec le client\n4. Enquête de satisfaction", "Tickets résolus, base de connaissances",
+     "Gestionnaires RH des clients", "4 agents de support, astreinte", "Outil de tickets, portail client",
+     "Contrat de support éditeur", ["Tickets résolus dans les délais de l'accord de service",
+                                    "Satisfaction des utilisateurs du support"], []),
+    ("REALISATION", "Exploitation et hébergement de la plateforme", "infra",
+     "Garantir la disponibilité, l'intégrité et la sécurité de la plateforme en production.",
+     "ISO/IEC 27001 A.8 ; ISO/IEC 20000-1 §8.7",
+     "Mises en production, alertes de supervision", "1. Supervision\n2. Sauvegardes et tests de restauration\n"
+     "3. Gestion des vulnérabilités\n4. Gestion des changements", "Plateforme disponible, rapports d'exploitation",
+     "Paie, support, clients", "3 ingénieurs infrastructure", "Cloud IaaS, SIEM, EDR", "Budget cloud",
+     ["Disponibilité mensuelle de la plateforme", "Tests de restauration réussis"], []),
+    ("SUPPORT", "Gestion des ressources humaines", "rh",
+     "Disposer de collaborateurs compétents, sensibilisés et habilités au juste besoin.",
+     "ISO/IEC 27001 A.6 ; ISO 9001 §7.2", "Besoins en recrutement, plan de formation",
+     "1. Recrutement et vérifications\n2. Intégration et sensibilisation\n3. Formation\n4. Départ et retrait des accès",
+     "Collaborateurs formés, dossiers RH", "Ensemble des processus", "Responsable RH", "SIRH", "Budget formation", [], []),
+    ("SUPPORT", "Achats et fournisseurs", "dsi",
+     "Sélectionner et suivre des fournisseurs qui respectent les exigences de sécurité et de qualité.",
+     "ISO/IEC 27001 A.5.19 à A.5.22 ; ISO 9001 §8.4", "Demande d'achat",
+     "1. Sélection et évaluation\n2. Contrat et clauses\n3. Évaluation périodique", "Contrats, évaluations",
+     "Exploitation, paie, support", "Acheteur (temps partiel)", "Registre des fournisseurs", "Budgets des services", [], []),
+    ("SUPPORT", "Sécurité de l'information", "rssi",
+     "Protéger la confidentialité, l'intégrité et la disponibilité des informations confiées.",
+     "ISO/IEC 27001 §6.1, 8, Annexe A", "Risques, incidents, exigences des clients",
+     "1. Appréciation des risques\n2. Mise en œuvre des mesures\n3. Gestion des incidents\n4. Contrôles",
+     "Plan de traitement, déclaration d'applicabilité, rapports d'incident", "Ensemble des processus",
+     "RSSI, correspondants sécurité", "SIEM, EDR, MFA", "Budget sécurité",
+     ["Taux de clic aux campagnes de phishing simulé"], ["DOC-004"]),
+]
+# (source, destinataire, élément échangé) par intitulé
+PROCESS_INTERACTIONS = [
+    ("Pilotage du système de management", "Sécurité de l'information", "Politique, objectifs et risques acceptés"),
+    ("Vente et contractualisation", "Paramétrage et production de la paie", "Contrat signé et paramétrage attendu"),
+    ("Vente et contractualisation", "Support et gestion des demandes", "Accord de niveau de service"),
+    ("Paramétrage et production de la paie", "Support et gestion des demandes", "Questions des clients sur les bulletins"),
+    ("Exploitation et hébergement de la plateforme", "Paramétrage et production de la paie", "Plateforme disponible"),
+    ("Support et gestion des demandes", "Exploitation et hébergement de la plateforme", "Incidents escaladés"),
+    ("Achats et fournisseurs", "Exploitation et hébergement de la plateforme", "Contrats d'hébergement et de licences"),
+    ("Gestion des ressources humaines", "Paramétrage et production de la paie", "Gestionnaires formés"),
+    ("Sécurité de l'information", "Pilotage du système de management", "Résultats des risques et des incidents"),
+    ("Support et gestion des demandes", "Pilotage du système de management", "Indicateurs de service et de satisfaction"),
+]
+
 OBJECTIVES = [
     ("Réduire la vulnérabilité à l'hameçonnage", "Décliné de la PSSI (principe de sensibilisation) et de l'enjeu culture sécurité.",
      "Campagnes trimestrielles, formation ciblée des équipes les plus exposées, bouton de signalement.",
