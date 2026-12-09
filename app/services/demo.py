@@ -19,7 +19,7 @@ from app.models import (
     NonConformity, Supplier, Requirement, IssueKind, IssueCategory, PartyCategory, ObjectiveStatus, Frequency,
     Direction, NcSource, NcSeverity, NcStatus, SupplierCategory, Criticality, DataAccess, AssessmentResult,
     SupplierStatus, RequirementType, ComplianceStatus,
-    MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
+    MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality, GapDecision,
     Organization, User, Setting, Control, Risk, RiskAction, Audit, Finding, CorrectiveAction,
     ManagementReview, ReviewAction, Document, Evidence, Attachment, Asset, Incident,
     AwarenessAction, Role, ControlStatus, Treatment, RiskStatus, AuditStatus, FindingType,
@@ -81,6 +81,7 @@ def _wipe(org, log):
     db.session.execute(text("DELETE FROM evidence_controls WHERE evidence_id IN (SELECT id FROM evidence WHERE organization_id = :o)"), {"o": oid})
     db.session.execute(text("DELETE FROM issue_risks WHERE issue_id IN (SELECT id FROM context_issues WHERE organization_id = :o)"), {"o": oid})
     db.session.execute(text("DELETE FROM issue_axes WHERE issue_id IN (SELECT id FROM context_issues WHERE organization_id = :o)"), {"o": oid})
+    db.session.execute(text("DELETE FROM indicator_analysts WHERE indicator_id IN (SELECT id FROM indicators WHERE organization_id = :o)"), {"o": oid})
     db.session.execute(text("DELETE FROM requirement_controls WHERE requirement_id IN (SELECT id FROM requirements WHERE organization_id = :o)"), {"o": oid})
     for table, col, src in (("asset_risks", "risk_id", "risks"), ("process_assets", "process_id", "business_processes"),
                             ("test_processes", "test_id", "continuity_tests"), ("change_assets", "change_id", "change_requests"),
@@ -547,7 +548,7 @@ def _month_end(months_ago):
 
 
 def _series(values, frequency):
-    step = {"MENSUELLE": 1, "TRIMESTRIELLE": 3, "SEMESTRIELLE": 6, "ANNUELLE": 12}[frequency]
+    step = {"MENSUELLE": 1, "BIMESTRIELLE": 2, "TRIMESTRIELLE": 3, "SEMESTRIELLE": 6, "ANNUELLE": 12}[frequency]
     n = len(values)
     return [(_month_end(1 + step * (n - 1 - k)), v) for k, v in enumerate(values)]
 
@@ -558,13 +559,24 @@ def _indicator(spec, users, ctrl, objective, n):
                     frequency=Frequency(freq), method=method, owner_id=users[owner].id, analyst=analyst,
                     control_id=ctrl[cref].id, objective_id=objective.id if objective else None,
                     created_at=datetime.utcnow() - timedelta(days=400))
+    ind.analysts = [users[k] for k in C.ANALYST_USERS.get(analyst, []) if k in users]
     db.session.add(ind)
     db.session.flush()
-    for period, value in _series(values, freq):
+    series = _series(values, freq)
+    for n_, (period, value) in enumerate(series):
         state = ind.evaluate(value)
-        comment = {"hors_cible": "Écart analysé en comité sécurité.", "alerte": "Sous surveillance."}.get(state)
-        db.session.add(Measurement(indicator_id=ind.id, period=period, value=value, comment=comment,
-                                   recorded_by_id=users[owner].id))
+        gap = state in ("alerte", "hors_cible")
+        pending = gap and n_ == len(series) - 1 and name in C.PENDING_GAPS
+        comment = None if pending else {"hors_cible": "Écart analysé en comité sécurité : causes identifiées, "
+                                                      "actions ajoutées au plan de l'objectif.",
+                                        "alerte": "Écart ponctuel expliqué (maintenance imprévue) : sous surveillance."}.get(state)
+        analyst_user = ind.analysts[0] if ind.analysts else users[owner]
+        db.session.add(Measurement(
+            indicator_id=ind.id, period=period, value=value, comment=comment, recorded_by_id=users[owner].id,
+            analysis_required=gap,
+            decision=None if pending or not gap else (GapDecision.ACTIONS if state == "hors_cible" else GapDecision.PONCTUEL),
+            analyzed_at=None if pending or not gap else datetime.combine(period + timedelta(days=5), datetime.min.time()),
+            analyzed_by_id=None if pending or not gap else analyst_user.id))
     return ind
 
 

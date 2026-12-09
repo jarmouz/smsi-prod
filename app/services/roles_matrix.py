@@ -49,6 +49,9 @@ MATRIX = [
         ("Gérer les orientations stratégiques et les axes de la politique", _RSSI),
         ("Créer et modifier les enjeux (et leurs risques) et les parties intéressées", _EDIT),
         ("Créer et modifier les objectifs, les indicateurs, saisir les mesures", _EDIT),
+        ("Analyser un écart d'indicateur (explication et suite donnée)",
+         _with(_EDIT, AUDITEUR="S'il est désigné pour analyser l'indicateur",
+               LECTEUR="S'il est désigné pour analyser l'indicateur")),
         ("Créer et modifier les exigences légales et contractuelles", _EDIT),
     ]),
     ("Risques et opportunités", [
@@ -89,7 +92,8 @@ MATRIX = [
     ]),
     ("Administration", [
         ("Gérer les utilisateurs et leurs rôles", _RSSI),
-        ("Paramètres : messagerie, double authentification obligatoire, déconnexion après inactivité", _RSSI),
+        ("Paramètres : messagerie, double authentification obligatoire, déconnexion après inactivité, "
+         "non-conformité automatique des indicateurs hors cible", _RSSI),
         ("Critères de risque, référentiels actifs, rappels, assistant IA", _RSSI),
         ("Journal d'activité, jetons d'API, connecteurs d'inventaire", _RSSI),
         ("Page de confiance publique : contenu et réponses aux demandes", _RSSI),

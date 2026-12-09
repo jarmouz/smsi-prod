@@ -7,6 +7,7 @@
 {% set d = draft %}
 <form method="post" style="max-width:860px;">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if not nc and request.args.get('mesure') %}<input type="hidden" name="measurement_id" value="{{ request.args.get('mesure') }}">{% endif %}
   {% if not nc %}<input type="hidden" name="finding_id" value="{{ d.finding_id or '' }}"><input type="hidden" name="incident_id" value="{{ d.incident_id or '' }}">{% endif %}
   <div class="panel"><div class="panel__head"><h2>Constat</h2></div><div class="panel__body stack">
     <div class="field"><label>Intitulé *</label><input type="text" name="title" required value="{{ d.title or '' }}"></div>

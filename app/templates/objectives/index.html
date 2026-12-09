@@ -9,7 +9,7 @@
   {% for i in items %}
   <tr class="row-link" onclick="window.location='{{ url_for('objectives.indicator', ind_id=i.id) }}'" style="{{ 'opacity:.5' if not i.active }}">
     <td class="ref">{{ i.ref }}</td>
-    <td class="subj">{{ i.name }}<div class="muted" style="font-size:11px;">{{ i.frequency.label }}{{ ' - ' + i.owner.name if i.owner }}{% if i.measurement_due %} - <span class="due-cell">mesure attendue</span>{% endif %}</div></td>
+    <td class="subj">{{ i.name }}<div class="muted" style="font-size:11px;">{{ i.frequency.label }}{{ ' - ' + i.owner.name if i.owner }} - {% if i.measurement_late %}<span class="due-cell">mesure attendue depuis le {{ i.next_due|d }}</span>{% elif i.measurement_due %}<span class="due-cell">mesure attendue aujourd'hui</span>{% elif i.active %}prochaine mesure le {{ i.next_due|d }}{% endif %}{% if i.open_gaps %} - <span class="due-cell">{{ i.open_gaps|length }} écart(s) à analyser</span>{% endif %}</div></td>
     <td style="width:130px;">{% if i.measurements %}{{ kpi_svg(i, 120, 34) }}{% endif %}</td>
     <td class="mono" style="text-align:right;">{{ i.fmt(i.last.value) if i.last else '-' }}</td>
     <td class="muted mono" style="text-align:right;">{{ '≥' if i.direction.value == 'HAUSSE' else '≤' }} {{ i.fmt(i.target) }}</td>
@@ -19,12 +19,28 @@
 {% endmacro %}
 
 {% block content %}
-<div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">
+<div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px;">
   <div class="kpi kpi--total"><div class="kpi__label">Objectifs</div><div class="kpi__value">{{ stats.objectives }}</div><div class="kpi__sub">{{ stats.reached }} atteint(s)</div></div>
   <div class="kpi kpi--sla"><div class="kpi__label">Indicateurs suivis</div><div class="kpi__value">{{ stats.indicators }}</div></div>
   <div class="kpi kpi--retard"><div class="kpi__label">Hors cible</div><div class="kpi__value">{{ stats.off }}</div><div class="kpi__sub">dernière mesure</div></div>
-  <div class="kpi kpi--retard"><div class="kpi__label">Mesures en retard</div><div class="kpi__value">{{ stats.due }}</div><div class="kpi__sub">selon la périodicité</div></div>
+  <div class="kpi kpi--retard"><div class="kpi__label">Mesures attendues</div><div class="kpi__value">{{ stats.due }}</div><div class="kpi__sub">date de mesure atteinte</div></div>
+  <a class="kpi kpi--bientot" href="#ecarts" style="text-decoration:none;color:inherit;"><div class="kpi__label">Écarts à analyser</div><div class="kpi__value">{{ stats.gaps }}</div><div class="kpi__sub">analyse obligatoire</div></a>
 </div>
+
+{% if open_gaps %}
+<div class="panel" id="ecarts" style="margin-bottom:16px;">
+  <div class="panel__head"><h2>Écarts à analyser</h2><span class="rail__badge">{{ open_gaps|length }}</span></div>
+  <div class="panel__body--flush"><div class="table-wrap"><table class="grid">
+    <thead><tr><th style="width:80px;">Indicateur</th><th>Libellé</th><th style="width:100px;">Mesure du</th><th style="width:100px;text-align:right;">Valeur</th><th style="width:110px;">État</th><th style="width:200px;">À analyser par</th></tr></thead>
+    <tbody>{% for m in open_gaps %}{% set k = m.indicator %}
+      <tr class="row-link" onclick="window.location='{{ url_for('objectives.indicator', ind_id=k.id) }}#ecarts'">
+        <td class="ref">{{ k.ref }}</td><td class="subj">{{ k.name }}{% if m.decision and m.decision.value == 'NC' %}<div class="due-cell" style="font-size:11px;">Non-conformité à ouvrir</div>{% endif %}</td>
+        <td class="mono">{{ m.period|d }}</td><td class="mono" style="text-align:right;">{{ k.fmt(m.value) }}</td><td>{{ kpi_state(m.state) }}</td>
+        <td style="font-size:12px;">{{ k.gap_recipients()|map(attribute='name')|join(', ') or 'RSSI' }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div></div>
+</div>
+{% endif %}
 
 {% for o in objectives %}
 <div class="panel" style="margin-bottom:14px;">

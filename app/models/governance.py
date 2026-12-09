@@ -8,7 +8,7 @@ from app.models.organization import TenantMixin
 from app.models.enums import (
     IssueKind, IssueCategory, PartyCategory, ObjectiveStatus, Frequency, Direction, NcSource, NcSeverity,
     NcStatus, SupplierCategory, Criticality, DataAccess, AssessmentResult, SupplierStatus, RequirementType,
-    ComplianceStatus, MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
+    ComplianceStatus, GapDecision, MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
 )
 
 
@@ -27,6 +27,27 @@ issue_axes = db.Table(
     db.Column("issue_id", db.Integer, db.ForeignKey("context_issues.id", ondelete="CASCADE"), primary_key=True),
     db.Column("axis_id", db.Integer, db.ForeignKey("strategic_axes.id", ondelete="CASCADE"), primary_key=True),
 )
+
+indicator_analysts = db.Table(
+    "indicator_analysts",
+    db.Column("indicator_id", db.Integer, db.ForeignKey("indicators.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("user_id", db.Integer, db.ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+)
+
+
+def add_period(d, frequency):
+    """Date d avancée d'une période (fin de mois conservée : 31/01 + 1 mois = 28 ou 29/02)."""
+    import calendar
+    key = frequency.value if hasattr(frequency, "value") else frequency
+    if key == "HEBDOMADAIRE":
+        return d + timedelta(days=7)
+    months = {"MENSUELLE": 1, "BIMESTRIELLE": 2, "TRIMESTRIELLE": 3, "SEMESTRIELLE": 6, "ANNUELLE": 12}[key]
+    y, m = divmod(d.month - 1 + months, 12)
+    y, m = d.year + y, m + 1
+    last = calendar.monthrange(y, m)[1]
+    end_of_month = d.day == calendar.monthrange(d.year, d.month)[1]
+    return date(y, m, last if end_of_month else min(d.day, last))
+
 
 requirement_controls = db.Table(
     "requirement_controls",
@@ -173,17 +194,21 @@ class Indicator(TenantMixin, db.Model):
     frequency = _enum(Frequency, Frequency.MENSUELLE, nullable=False)
     method = db.Column(db.Text, nullable=True)          # méthode / source de mesure
     owner_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)   # qui mesure
-    analyst = db.Column(db.String(255), nullable=True)  # qui analyse et évalue
+    analyst = db.Column(db.String(255), nullable=True)  # instance d'analyse (comité, rôle)
+    next_measure_on = db.Column(db.Date, nullable=True)  # prochaine mesure (3.23) ; vide = calculée
     active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+
+    analysts = db.relationship("User", secondary=indicator_analysts, order_by="User.name")
 
     objective = db.relationship("Objective", back_populates="indicators")
     control = db.relationship("Control")
     owner = db.relationship("User")
     measurements = db.relationship("Measurement", back_populates="indicator", cascade="all, delete-orphan",
-                                   order_by="Measurement.period.desc()")
+                                   order_by=lambda: (Measurement.period.desc(), Measurement.id.desc()))
 
-    PERIOD_DAYS = {"MENSUELLE": 31, "TRIMESTRIELLE": 92, "SEMESTRIELLE": 183, "ANNUELLE": 366}
+    PERIOD_DAYS = {"HEBDOMADAIRE": 7, "MENSUELLE": 31, "BIMESTRIELLE": 62, "TRIMESTRIELLE": 92, "SEMESTRIELLE": 183,
+                   "ANNUELLE": 366}
 
     @property
     def last(self):
@@ -215,12 +240,37 @@ class Indicator(TenantMixin, db.Model):
         return (1 if delta > 0 else -1) * (1 if self.direction == Direction.HAUSSE else -1)
 
     @property
+    def next_due(self):
+        """Prochaine date de mesure : saisie (ou recalculée à chaque mesure), sinon dernière période
+        (ou création) avancée d'une période selon la fréquence."""
+        if self.next_measure_on:
+            return self.next_measure_on
+        ref = self.last.period if self.last else (self.created_at or datetime.utcnow()).date()
+        return add_period(ref, self.frequency)
+
+    @property
     def measurement_due(self):
-        """Mesure attendue (dernière mesure plus ancienne que la périodicité)."""
-        if not self.active:
-            return False
-        ref = self.last.period if self.last else self.created_at.date()
-        return (date.today() - ref).days > self.PERIOD_DAYS[self.frequency.value] + 15
+        """Mesure attendue : la prochaine date de mesure est atteinte."""
+        return bool(self.active and self.next_due <= date.today())
+
+    @property
+    def measurement_late(self):
+        return bool(self.active and self.next_due < date.today())
+
+    @property
+    def open_gaps(self):
+        """Mesures en écart dont l'analyse n'est pas terminée."""
+        return [m for m in self.measurements if m.gap_open]
+
+    def gap_recipients(self):
+        """Personnes à informer d'une mesure : analystes désignés, sinon responsable de l'objectif,
+        sinon responsable de la mesure."""
+        people = list(self.analysts)
+        if not people and self.objective and self.objective.owner:
+            people = [self.objective.owner]
+        if not people and self.owner:
+            people = [self.owner]
+        return [u for u in people if u.is_active_flag]
 
     def fmt(self, value):
         if value is None:
@@ -241,9 +291,26 @@ class Measurement(TenantMixin, db.Model):
     comment = db.Column(db.Text, nullable=True)        # analyse / explication de l'écart
     recorded_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Écart (3.23) : analyse obligatoire, suite donnée, non-conformité éventuelle
+    analysis_required = db.Column(db.Boolean, default=False, nullable=False)
+    analyzed_at = db.Column(db.DateTime, nullable=True)
+    analyzed_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
+    decision = _enum(GapDecision, None, nullable=True)
+    nonconformity_id = db.Column(db.Integer, db.ForeignKey("nonconformities.id", ondelete="SET NULL"), nullable=True)
 
     indicator = db.relationship("Indicator", back_populates="measurements")
-    recorded_by = db.relationship("User")
+    recorded_by = db.relationship("User", foreign_keys=[recorded_by_id])
+    analyzed_by = db.relationship("User", foreign_keys=[analyzed_by_id])
+    nonconformity = db.relationship("NonConformity")
+
+    @property
+    def state(self):
+        return self.indicator.evaluate(self.value) if self.indicator else None
+
+    @property
+    def gap_open(self):
+        """Écart à analyser : analyse non terminée (non-conformité attendue comprise)."""
+        return bool(self.analysis_required and self.analyzed_at is None)
 
     @property
     def ref(self):   # libellé dans le journal d'activité

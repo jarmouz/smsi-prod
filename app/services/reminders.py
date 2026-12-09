@@ -96,7 +96,13 @@ def collect(user, today=None):
     for i in Indicator.query.filter(Indicator.owner_id == user.id, Indicator.active.is_(True)):
         if i.measurement_due:
             add("Mesures d'indicateurs attendues", f"{i.ref} : {i.name} ({i.frequency.label.lower()})",
-                url_for("objectives.indicator", ind_id=i.id))
+                url_for("objectives.indicator", ind_id=i.id), _due(i.next_due, t), i.measurement_late)
+    from app.services import indicator_alerts
+    for m in indicator_alerts.open_gaps_for(user):
+        k = m.indicator
+        what = "non-conformité à ouvrir" if m.decision and m.decision.value == "NC" else "analyse à faire"
+        add("Écarts d'indicateurs à analyser", f"{k.ref} : {k.name} - {k.fmt(m.value)} le {m.period:%d/%m/%Y} ({what})",
+            url_for("objectives.indicator", ind_id=k.id) + "#ecarts")
     for o in Objective.query.filter(Objective.owner_id == user.id,
                                     Objective.status.in_([ObjectiveStatus.PLANIFIE, ObjectiveStatus.EN_COURS])):
         if o.due_date and o.due_date <= soon30:

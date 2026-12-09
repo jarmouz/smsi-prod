@@ -238,14 +238,26 @@ def indicator_sections():
         objs.append([o.ref, o.title, o.actions or "", o.resources or "", o.owner.name if o.owner else "",
                      _d(o.due_date), o.evaluation or "", o.status.label])
     states = {"ok": "Atteint", "alerte": "Alerte", "hors_cible": "Hors cible", None: "Pas de mesure"}
-    kpis = [["Réf.", "Indicateur", "Objectif", "Méthode", "Fréquence", "Mesuré par", "Cible", "Dernière valeur",
-             "Période", "État"]]
+    kpis = [["Réf.", "Indicateur", "Objectif", "Méthode", "Fréquence", "Prochaine mesure", "Mesuré par",
+             "Analysé et évalué par", "Cible", "Dernière valeur", "Période", "État"]]
+    gaps = [["Indicateur", "Mesure du", "Valeur", "État", "Analyse et explication de l'écart", "Suite donnée",
+             "Analysé par", "Non-conformité"]]
     for i in Indicator.query.order_by(Indicator.ref):
+        who = ", ".join(x for x in [i.analyst or "", ", ".join(u.name for u in i.analysts)] if x)
         kpis.append([i.ref, i.name, i.objective.ref if i.objective else "-", i.method or "", i.frequency.label,
-                     i.owner.name if i.owner else "", ("≥ " if i.direction.value == "HAUSSE" else "≤ ") + i.fmt(i.target),
+                     _d(i.next_due) if i.active else "", i.owner.name if i.owner else "", who,
+                     ("≥ " if i.direction.value == "HAUSSE" else "≤ ") + i.fmt(i.target),
                      i.fmt(i.last.value) if i.last else "-", _d(i.last.period) if i.last else "", states[i.state]])
-    return [("Objectifs de sécurité (6.2)", objs, [1300, 2500, 2600, 1800, 1400, 1150, 2500, 1320]),
-            ("Indicateurs (9.1)", kpis, [900, 2500, 1300, 3100, 1150, 1400, 950, 1050, 1150, 1070])]
+        for m in i.measurements:
+            if m.analysis_required:
+                gaps.append([i.ref, _d(m.period), i.fmt(m.value), states[m.state], m.comment or "À analyser",
+                             m.decision.label if m.decision else "", m.analyzed_by.name if m.analyzed_by else "",
+                             m.nonconformity.ref if m.nonconformity else ""])
+    out = [("Objectifs de sécurité (6.2)", objs, [1300, 2500, 2600, 1800, 1400, 1150, 2500, 1320]),
+           ("Indicateurs (9.1)", kpis, [800, 2200, 1000, 2400, 1000, 1000, 1200, 1500, 850, 900, 900, 820])]
+    if len(gaps) > 1:
+        out.append(("Écarts et leur analyse (9.1)", gaps, [900, 1000, 900, 900, 5000, 2400, 1500, 1970]))
+    return out
 
 
 def nc_sections():

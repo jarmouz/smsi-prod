@@ -5,7 +5,9 @@ from flask import Blueprint, render_template, request, redirect, url_for, flash,
 from flask_login import login_required, current_user
 
 from app.extensions import db
-from app.models import (Objective, Indicator, Measurement, Control, User, ObjectiveStatus, Frequency, Direction)
+from app.models import (Objective, Indicator, Measurement, Control, User, ObjectiveStatus, Frequency, Direction,
+                        GapDecision, add_period)
+from app.services import indicator_alerts as gaps_svc
 from app.services.access import editor_required
 from app.services.refs import next_ref
 
@@ -38,14 +40,17 @@ def index():
     objectives = Objective.query.order_by(Objective.ref).all()
     orphans = Indicator.query.filter(Indicator.objective_id.is_(None)).order_by(Indicator.ref).all()
     indicators = Indicator.query.filter_by(active=True).all()
+    open_gaps = sorted((m for i in indicators for m in i.open_gaps), key=lambda m: m.period, reverse=True)
     stats = {
+        "gaps": len(open_gaps),
         "objectives": len(objectives),
         "reached": sum(o.status == ObjectiveStatus.ATTEINT for o in objectives),
         "off": sum(i.state == "hors_cible" for i in indicators),
         "due": sum(i.measurement_due for i in indicators),
         "indicators": len(indicators),
     }
-    return render_template("objectives/index.html", objectives=objectives, orphans=orphans, stats=stats)
+    return render_template("objectives/index.html", objectives=objectives, orphans=orphans, stats=stats,
+                           open_gaps=open_gaps)
 
 
 # --- Objectifs (6.2) -----------------------------------------------------------
@@ -111,14 +116,24 @@ def _indicator_form(i):
                 flash("Le seuil d'alerte doit se situer entre la cible et les valeurs inacceptables.", "danger")
                 return redirect(request.url)
             if i is None:
-                i = Indicator(ref=next_ref(Indicator, "KPI", width=3, yearly=False))
+                i = Indicator(ref=next_ref(Indicator, "KPI", width=3, yearly=False), frequency=Frequency.MENSUELLE)
                 db.session.add(i)
             i.name = name
             i.target, i.alert, i.direction = target, alert, direction
             i.unit = (request.form.get("unit") or "").strip()[:24] or None
-            i.frequency = Frequency(request.form.get("frequency", "MENSUELLE"))
+            freq = request.form.get("frequency", "MENSUELLE")
+            new_freq = Frequency(freq) if freq in Frequency.__members__ else Frequency.MENSUELLE
+            nxt = _date(request.form.get("next_measure_on"))
+            if i.id and new_freq != i.frequency and nxt == i.next_due:
+                nxt = None                       # fréquence changée sans toucher la date : recalcul
+            i.frequency = new_freq
+            i.next_measure_on = nxt
+            if i.next_measure_on is None and i.last:
+                i.next_measure_on = add_period(i.last.period, i.frequency)
             i.method = request.form.get("method")
             i.analyst = (request.form.get("analyst") or "").strip() or None
+            ids = request.form.getlist("analysts", type=int)
+            i.analysts = User.query.filter(User.id.in_(ids), User.is_active_flag.is_(True)).all() if ids else []
             i.owner_id = request.form.get("owner_id", type=int) or None
             i.objective_id = request.form.get("objective_id", type=int) or None
             i.control_id = request.form.get("control_id", type=int) or None
@@ -137,7 +152,8 @@ def _indicator_form(i):
 @login_required
 def indicator(ind_id):
     i = db.session.get(Indicator, ind_id) or abort(404)
-    return render_template("objectives/indicator.html", i=i)
+    return render_template("objectives/indicator.html", i=i, GapDecision=GapDecision,
+                           can_analyze=gaps_svc.can_analyze(current_user, i), auto_nc=gaps_svc.auto_nc_enabled())
 
 
 @bp.route("/indicateurs/<int:ind_id>/mesure", methods=["POST"])
@@ -148,17 +164,56 @@ def add_measurement(ind_id):
     value = _float(request.form.get("value"))
     if period is None or value is None:
         flash("Indiquez la période et une valeur numérique.", "danger")
+        return redirect(url_for("objectives.indicator", ind_id=i.id))
+    comment = request.form.get("comment") or request.form.get("note")
+    m, err = gaps_svc.record(i, period, value, comment, request.form.get("decision"), current_user)
+    if err:
+        db.session.rollback()
+        flash(err, "danger")
+        return redirect(url_for("objectives.indicator", ind_id=i.id))
+    db.session.commit()
+    people = gaps_svc.notify(m, current_user)
+    db.session.commit()
+    state = i.evaluate(value)
+    msg = f"Mesure enregistrée : {i.fmt(value)}"
+    if state == "ok":
+        msg += " (cible atteinte)."
+    elif m.gap_open:
+        msg += (" : écart, analyse requise" + (f" ; {', '.join(u.name for u in people)} prévenu(s)" if people else "")
+                + ".")
     else:
-        db.session.add(Measurement(indicator_id=i.id, period=period, value=value,
-                                   comment=(request.form.get("comment") or "").strip() or None,
-                                   recorded_by_id=current_user.id))
-        db.session.commit()
-        db.session.refresh(i)
-        state = i.evaluate(value)
-        flash(f"Mesure enregistrée : {i.fmt(value)}" + {"ok": " (cible atteinte).", "alerte": " (zone d'alerte).",
-                                                         "hors_cible": " : hors cible, analysez l'écart et envisagez une "
-                                                                       "non-conformité."}.get(state, "."),
-              "success" if state == "ok" else "warning")
+        msg += " : écart analysé (" + m.decision.label.lower() + ")."
+    nc = getattr(m, "_auto_nc", None)
+    if nc:
+        msg += f" Non-conformité {nc.ref} ouverte automatiquement."
+    flash(msg, "success" if state == "ok" else "warning")
+    if m.decision == GapDecision.NC and not m.nonconformity_id:
+        return redirect(url_for("nonconformities.create", indicateur=i.id, mesure=m.id))
+    return redirect(url_for("objectives.indicator", ind_id=i.id) + ("#ecarts" if m.gap_open else ""))
+
+
+@bp.route("/mesures/<int:m_id>/analyse", methods=["POST"])
+@login_required
+def analyze(m_id):
+    """Analyse d'un écart : explication obligatoire et suite donnée."""
+    m = db.session.get(Measurement, m_id) or abort(404)
+    i = m.indicator
+    if not gaps_svc.can_analyze(current_user, i):
+        abort(403)
+    err = gaps_svc.analyze(m, request.form.get("comment"), request.form.get("decision"), current_user)
+    if err:
+        flash(err, "danger")
+        return redirect(url_for("objectives.indicator", ind_id=i.id) + "#ecarts")
+    from app.services.audit_trail import log_event
+    log_event("workflow", f"Écart du {m.period:%d/%m/%Y} analysé : {m.decision.label}. {m.comment}", entity=i)
+    db.session.commit()
+    if m.decision == GapDecision.NC and not m.nonconformity_id:
+        if current_user.can_edit:
+            flash("Analyse enregistrée : complétez la non-conformité, elle sera reliée à la mesure.", "warning")
+            return redirect(url_for("nonconformities.create", indicateur=i.id, mesure=m.id))
+        flash("Analyse enregistrée : un contributeur ou le RSSI doit ouvrir la non-conformité.", "warning")
+    else:
+        flash("Écart analysé.", "success")
     return redirect(url_for("objectives.indicator", ind_id=i.id))
 
 

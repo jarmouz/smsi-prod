@@ -378,6 +378,29 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Indicateurs et écarts, lot C des retours BFI (3.23.0)
+
+- **Fréquence et prochaine mesure** : fréquence de surveillance (hebdomadaire à
+  annuelle, bimestrielle ajoutée) et date de la prochaine mesure, recalculée à chaque
+  mesure (fin de mois conservée) et modifiable. « Mesure attendue » dès que la date est
+  atteinte, dans la liste, la fiche, « Mes tâches » et les relances. L'échéance de
+  l'objectif reste la date d'atteinte visée (6.2 i).
+- **Analysé et évalué par** : l'instance (comité, rôle) reste un libellé ; on désigne
+  en plus les personnes concernées. Elles reçoivent un e-mail à chaque mesure et
+  peuvent analyser les écarts, quel que soit leur rôle (un lecteur membre du comité
+  compris). À défaut : le responsable de l'objectif, puis celui de la mesure.
+- **Écarts** : toute mesure hors de la cible (zone d'alerte ou hors cible) ouvre un
+  écart à analyser. L'analyse (explication obligatoire) et la suite donnée (écart
+  ponctuel, actions décidées, non-conformité) le clôturent ; s'il donne lieu à une
+  non-conformité, l'écart reste ouvert jusqu'à ce qu'elle soit créée, préremplie et
+  reliée à la mesure. Les écarts ouverts figurent dans la page Objectifs et
+  indicateurs, les points à traiter du tableau de bord, « Mes tâches » et les relances
+  des personnes chargées de l'analyse.
+- **Option** (Administration > Paramètres) : ouvrir automatiquement une
+  non-conformité pour toute mesure hors cible, confiée au premier analyste.
+- Export : prochaine mesure, analystes et tableau des écarts avec leur analyse.
+- Les mesures antérieures à cette version ne créent pas d'écart à analyser.
+
 ### Contexte de l'organisme, lot B des retours BFI (3.22.0)
 
 - **Interfaces et dépendances (4.3 c)** : tableau structuré (interface identifiée,

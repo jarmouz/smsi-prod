@@ -1,6 +1,24 @@
 {% extends 'base.html' %}
 {% from 'partials/macros.html' import kpi_state, kpi_trend, kpi_svg, history_panel with context %}
-{% block title %}{{ i.ref }} - {{ APP_NAME }}{% endblock %}
+{% block title %}{{ i.ref }} - {{ APP_NAME }}<script>
+(function () {
+  var f = document.getElementById('measure-form'); if (!f) return;
+  var v = document.getElementById('measure-value'), box = document.getElementById('measure-gap'),
+      st = document.getElementById('measure-state'), simple = document.getElementById('measure-comment');
+  var target = parseFloat(f.dataset.target), alert = f.dataset.alert === '' ? null : parseFloat(f.dataset.alert), up = f.dataset.dir === 'HAUSSE';
+  var better = function (a, b) { return up ? a >= b : a <= b; };
+  var update = function () {
+    var x = parseFloat((v.value || '').replace(',', '.'));
+    var gap = !isNaN(x) && !better(x, target);
+    box.hidden = !gap; simple.hidden = gap;
+    // seuls les champs visibles sont envoyés
+    box.querySelector('textarea').disabled = !gap; box.querySelector('select').disabled = !gap; simple.disabled = gap;
+    st.textContent = isNaN(x) ? '' : (!gap ? 'Dans la cible' : (alert !== null && better(x, alert) ? 'Zone d\'alerte' : 'Hors cible'));
+  };
+  v.addEventListener('input', update); update();
+})();
+</script>
+{% endblock %}
 {% block heading %}{{ i.ref }} - {{ i.name }}{% endblock %}
 {% block topactions %}<a href="{{ url_for('objectives.index') }}" class="btn btn--ghost btn--sm">Retour</a>{% if current_user.can_edit %}<a href="{{ url_for('objectives.edit_indicator', ind_id=i.id) }}" class="btn btn--primary btn--sm">Modifier</a>{% endif %}{% endblock %}
 {% block content %}
@@ -18,20 +36,29 @@
       <div class="panel__head"><h2>Historique des mesures</h2><span class="rail__badge">{{ i.measurements|length }}</span></div>
       {% if current_user.can_edit %}
       <div class="panel__body" style="border-bottom:1px solid var(--line);">
-        <form method="post" action="{{ url_for('objectives.add_measurement', ind_id=i.id) }}" class="meta-inline" style="flex-wrap:wrap;gap:8px;">
+        <form method="post" action="{{ url_for('objectives.add_measurement', ind_id=i.id) }}" class="stack" style="gap:8px;" id="measure-form"
+              data-target="{{ i.target }}" data-alert="{{ i.alert if i.alert is not none else '' }}" data-dir="{{ i.direction.value }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-          <input type="date" name="period" required style="width:auto;" value="{{ today.isoformat() }}" title="Période mesurée">
-          <input type="text" name="value" required inputmode="decimal" placeholder="Valeur{{ ' (' + i.unit + ')' if i.unit }}" style="width:130px;">
-          <input type="text" name="comment" placeholder="Analyse / explication de l'écart" style="flex:1;min-width:200px;">
-          <button class="btn btn--primary btn--sm" type="submit">Enregistrer la mesure</button>
+          <div class="meta-inline" style="flex-wrap:wrap;gap:8px;">
+            <input type="date" name="period" required style="width:auto;" value="{{ today.isoformat() }}" title="Période mesurée" aria-label="Période mesurée">
+            <input type="text" name="value" id="measure-value" required inputmode="decimal" placeholder="Valeur{{ ' (' + i.unit + ')' if i.unit }}" aria-label="Valeur mesurée" style="width:130px;">
+            <span id="measure-state" class="muted" style="font-size:12px;"></span>
+            <button class="btn btn--primary btn--sm" type="submit">Enregistrer la mesure</button>
+          </div>
+          <div id="measure-gap" class="gap-box" hidden>
+            <p style="margin:0 0 6px;font-size:12.5px;"><b>Écart par rapport à la cible.</b> Analysez-le maintenant, ou laissez vide : {{ i.gap_recipients()|map(attribute='name')|join(', ') or 'le RSSI' }} {{ 'seront prévenus' if i.gap_recipients()|length > 1 else 'sera prévenu(e)' }} et l'analyse restera à faire.{% if auto_nc %} Une non-conformité est ouverte automatiquement pour toute mesure hors cible.{% endif %}</p>
+            <textarea name="comment" rows="2" placeholder="Analyse et explication de l'écart (causes, contexte)" aria-label="Analyse et explication de l'écart"></textarea>
+            <select name="decision" aria-label="Suite donnée à l'écart" style="margin-top:6px;"><option value="">Suite donnée…</option>{% for d in GapDecision %}<option value="{{ d.value }}">{{ d.label }}</option>{% endfor %}</select>
+          </div>
+          <input type="text" name="note" id="measure-comment" placeholder="Commentaire (facultatif)" aria-label="Commentaire">
         </form>
       </div>{% endif %}
       <div class="panel__body--flush"><div class="table-wrap"><table class="grid">
-        <thead><tr><th style="width:100px;">Période</th><th style="width:100px;text-align:right;">Valeur</th><th style="width:120px;">État</th><th>Analyse</th><th style="width:130px;">Saisie</th>{% if current_user.can_edit %}<th style="width:40px;"></th>{% endif %}</tr></thead>
+        <thead><tr><th style="width:100px;">Période</th><th style="width:100px;text-align:right;">Valeur</th><th style="width:120px;">État</th><th>Analyse et suite donnée</th><th style="width:130px;">Saisie</th>{% if current_user.can_edit %}<th style="width:40px;"></th>{% endif %}</tr></thead>
         <tbody>
         {% for m in i.measurements %}
           <tr><td class="mono">{{ m.period|d }}</td><td class="mono" style="text-align:right;">{{ i.fmt(m.value) }}</td><td>{{ kpi_state(i.evaluate(m.value)) }}</td>
-            <td style="font-size:12px;">{{ m.comment or '' }}</td><td class="muted" style="font-size:11.5px;">{{ m.recorded_by.name if m.recorded_by else '-' }}</td>
+            <td style="font-size:12px;">{{ m.comment or '' }}{% if m.decision %}<div class="muted" style="font-size:11px;">{{ m.decision.label }}{% if m.nonconformity %} : <a href="{{ url_for('nonconformities.detail', nc_id=m.nonconformity.id) }}">{{ m.nonconformity.ref }}</a>{% endif %}{% if m.analyzed_by %} - analysé par {{ m.analyzed_by.name }} le {{ m.analyzed_at|d }}{% endif %}</div>{% endif %}{% if m.gap_open %}<div class="due-cell" style="font-size:11px;">Analyse à faire</div>{% endif %}</td><td class="muted" style="font-size:11.5px;">{{ m.recorded_by.name if m.recorded_by else '-' }}</td>
             {% if current_user.can_edit %}<td><form method="post" action="{{ url_for('objectives.delete_measurement', m_id=m.id) }}" onsubmit="return confirm('Supprimer cette mesure ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit" title="Supprimer">×</button></form></td>{% endif %}</tr>
         {% else %}<tr><td colspan="6" class="muted" style="padding:14px;">Aucune mesure.</td></tr>{% endfor %}
         </tbody>
@@ -44,14 +71,34 @@
       {% if i.control %}<div><span>Mesure</span><b><a href="{{ url_for('soa.detail', control_id=i.control.id) }}">{{ i.control.annex_ref }}</a> {{ i.control.title }}</b></div>{% endif %}
       <div><span>Cible</span><b>{{ '≥' if i.direction.value == 'HAUSSE' else '≤' }} {{ i.fmt(i.target) }}</b></div>
       <div><span>Seuil d'alerte</span><b>{{ i.fmt(i.alert) if i.alert is not none else '-' }}</b></div>
-      <div><span>Fréquence</span><b>{{ i.frequency.label }}{% if i.measurement_due %} <span class="due-cell">- mesure attendue</span>{% endif %}</b></div>
+      <div><span>Fréquence</span><b>{{ i.frequency.label }}</b></div>
+      <div><span>Prochaine mesure</span><b>{% if i.active %}<span class="{{ 'due-cell' if i.measurement_due }}">{{ i.next_due|d }}{{ ' - attendue' if i.measurement_due }}</span>{% else %}-{% endif %}</b></div>
       <div><span>Méthode</span><b>{{ i.method or '-' }}</b></div>
       <div><span>Mesuré par</span><b>{{ i.owner.name if i.owner else '-' }}</b></div>
-      <div><span>Analysé par</span><b>{{ i.analyst or '-' }}</b></div>
+      <div><span>Analysé et évalué par</span><b>{{ i.analyst or '' }}{% if i.analysts %}{{ ' : ' if i.analyst }}{{ i.analysts|map(attribute='name')|join(', ') }}{% elif not i.analyst %}-{% endif %}</b></div>
+      <div><span>Informés des mesures</span><b>{{ i.gap_recipients()|map(attribute='name')|join(', ') or 'RSSI' }}</b></div>
     </div></div></div>
-    {% if i.state == 'hors_cible' and current_user.can_edit %}
-    <div class="panel"><div class="panel__body"><p style="font-size:12.5px;margin:0 0 8px;">La dernière mesure est hors cible.</p>
-      <a class="btn btn--subtle btn--sm" href="{{ url_for('nonconformities.create', indicateur=i.id) }}">Ouvrir une non-conformité</a></div></div>
+    {% if i.open_gaps %}
+    <div class="panel gap-panel" id="ecarts"><div class="panel__head"><h2>Écarts à analyser</h2><span class="rail__badge">{{ i.open_gaps|length }}</span></div><div class="panel__body stack">
+      {% for m in i.open_gaps %}
+      <div class="gap-item">
+        <div style="font-size:12.5px;"><b>{{ i.fmt(m.value) }}</b> le {{ m.period|d }} {{ kpi_state(m.state) }}<span class="muted"> - saisi par {{ m.recorded_by.name if m.recorded_by else '-' }}</span></div>
+        {% if m.decision and m.decision.value == 'NC' %}
+          <p style="font-size:12.5px;margin:6px 0;">Analyse : {{ m.comment }}</p>
+          {% if current_user.can_edit %}<a class="btn btn--primary btn--sm" href="{{ url_for('nonconformities.create', indicateur=i.id, mesure=m.id) }}">Ouvrir la non-conformité</a>
+          {% else %}<p class="muted" style="font-size:12px;margin:0;">Non-conformité à ouvrir par un contributeur ou le RSSI.</p>{% endif %}
+        {% elif can_analyze %}
+        <form method="post" action="{{ url_for('objectives.analyze', m_id=m.id) }}" class="stack" style="gap:6px;margin-top:6px;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <textarea name="comment" rows="3" required placeholder="Analyse et explication de l'écart *" aria-label="Analyse et explication de l'écart">{{ m.comment or '' }}</textarea>
+          <select name="decision" required aria-label="Suite donnée"><option value="">Suite donnée… *</option>{% for d in GapDecision %}<option value="{{ d.value }}">{{ d.label }}</option>{% endfor %}</select>
+          <div><button class="btn btn--primary btn--sm" type="submit">Enregistrer l'analyse</button></div>
+        </form>
+        {% else %}<p class="muted" style="font-size:12px;margin:6px 0 0;">À analyser par {{ i.gap_recipients()|map(attribute='name')|join(', ') or 'le RSSI' }}.</p>{% endif %}
+      </div>
+      {% endfor %}
+      <p class="muted" style="font-size:11.5px;margin:0;">Un écart reste ouvert tant que son analyse et la suite donnée ne sont pas enregistrées ; s'il donne lieu à une non-conformité, tant qu'elle n'est pas ouverte.</p>
+    </div></div>
     {% endif %}
     {{ history_panel(i) }}
   </div>

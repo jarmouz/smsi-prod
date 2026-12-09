@@ -324,8 +324,14 @@ PartyCategory = _labelled("PartyCategory", [
 ObjectiveStatus = _labelled("ObjectiveStatus", [
     ("PLANIFIE", "Planifié"), ("EN_COURS", "En cours"), ("ATTEINT", "Atteint"),
     ("NON_ATTEINT", "Non atteint"), ("ABANDONNE", "Abandonné")])
-Frequency = _labelled("Frequency", [("MENSUELLE", "Mensuelle"), ("TRIMESTRIELLE", "Trimestrielle"),
+Frequency = _labelled("Frequency", [("HEBDOMADAIRE", "Hebdomadaire"), ("MENSUELLE", "Mensuelle"),
+                                    ("BIMESTRIELLE", "Bimestrielle"), ("TRIMESTRIELLE", "Trimestrielle"),
                                     ("SEMESTRIELLE", "Semestrielle"), ("ANNUELLE", "Annuelle")])
+# Suite donnée à un écart d'indicateur (3.23)
+GapDecision = _labelled("GapDecision", [
+    ("PONCTUEL", "Écart ponctuel expliqué : pas d'action"),
+    ("ACTIONS", "Actions décidées (objectif, plan de traitement)"),
+    ("NC", "Non-conformité ouverte")])
 Direction = _labelled("Direction", [("HAUSSE", "Plus c'est haut, mieux c'est"), ("BAISSE", "Plus c'est bas, mieux c'est")])
 NcSource = _labelled("NcSource", [
     ("AUDIT_INTERNE", "Audit interne"), ("AUDIT_EXTERNE", "Audit externe / certification"), ("INCIDENT", "Incident"),

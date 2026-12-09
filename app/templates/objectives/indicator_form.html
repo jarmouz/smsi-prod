@@ -21,11 +21,21 @@
       <div class="field"><label>Seuil d'alerte (optionnel)</label><input type="text" name="alert" inputmode="decimal" value="{{ i.fmt(i.alert).split(' ')[0] if i and i.alert is not none else '' }}"></div>
     </div>
     <div class="form-grid">
-      <div class="field"><label>Fréquence de mesure (quand)</label><select name="frequency">{% for x in Frequency %}<option value="{{ x.value }}" {{ 'selected' if i and i.frequency==x }}>{{ x.label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="frequency">Fréquence de surveillance</label><select id="frequency" name="frequency">{% for x in Frequency %}<option value="{{ x.value }}" {{ 'selected' if (i.frequency if i else 'MENSUELLE') == x }}>{{ x.label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="next_measure_on">Prochaine mesure le</label><input id="next_measure_on" type="date" name="next_measure_on" value="{{ i.next_due.isoformat() if i else '' }}"><div class="hint">Recalculée à chaque mesure selon la fréquence ; vide = calculée automatiquement.</div></div>
+    </div>
+    <div class="form-grid">
       <div class="field"><label>Mesuré par (qui)</label><select name="owner_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if i and i.owner_id==u.id }}>{{ u.name }}</option>{% endfor %}</select></div>
     </div>
     <div class="field"><label>Méthode et source de mesure (comment)</label><textarea name="method" rows="2">{{ i.method if i else '' }}</textarea></div>
-    <div class="field"><label>Analysé et évalué par</label><input type="text" name="analyst" value="{{ i.analyst or '' if i else '' }}" placeholder="Ex. Comité sécurité mensuel"></div>
+    <div class="field"><label for="analyst">Analysé et évalué par : instance (comité, rôle)</label><input id="analyst" type="text" name="analyst" value="{{ i.analyst or '' if i else '' }}" placeholder="Ex. Comité sécurité mensuel"></div>
+    <div class="field"><label>Personnes informées de chaque mesure et chargées d'analyser les écarts</label>
+      {% set sel = i.analysts|map(attribute='id')|list if i else [] %}
+      <div class="picker picker--wide" data-picker>
+        <div class="picker__bar"><input type="search" placeholder="Filtrer les personnes" aria-label="Filtrer les personnes"><span class="picker__count"></span></div>
+        <div class="ctrl-picker">{% for u in users %}<label><input type="checkbox" name="analysts" value="{{ u.id }}" {{ 'checked' if u.id in sel }}><span>{{ u.name }}</span><span class="muted" style="font-size:11px;">{{ u.role_label }}</span></label>{% endfor %}</div>
+      </div>
+      <div class="hint">Ex. les membres du comité. Elles reçoivent un e-mail à chaque mesure, et l'écart à analyser apparaît dans leurs tâches. Sans personne désignée : le responsable de l'objectif, à défaut celui de la mesure.</div></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="active" {{ 'checked' if not i or i.active }} style="width:auto;"> Indicateur suivi</label>
     <div><button class="btn btn--primary" type="submit">Enregistrer</button></div>
   </div></div>

@@ -690,6 +690,12 @@ SUPPLIERS = [
 
 # Objectifs : (intitulé, description, actions, ressources, responsable, J échéance, évaluation, statut, indicateurs)
 # indicateur : (nom, unité, sens, cible, alerte, fréquence, méthode, responsable, analyste, mesure Annexe A, valeurs anciennes -> récentes)
+# Indicateurs (3.23) : personnes informées des mesures et chargées d'analyser les écarts, par instance
+ANALYST_USERS = {"Comité sécurité": ["rssi", "dsi", "dg"], "Revue de direction": ["dg", "rssi"], "DSI": ["dsi"],
+                 "RSSI": ["rssi"]}
+# Indicateurs dont la dernière mesure, en écart, attend encore son analyse
+PENDING_GAPS = ["Disponibilité mensuelle de la plateforme"]
+
 OBJECTIVES = [
     ("Réduire la vulnérabilité à l'hameçonnage", "Décliné de la PSSI (principe de sensibilisation) et de l'enjeu culture sécurité.",
      "Campagnes trimestrielles, formation ciblée des équipes les plus exposées, bouton de signalement.",

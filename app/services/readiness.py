@@ -93,6 +93,9 @@ def attention(pilot):
         url_for("nonconformities.index", statut="ouvertes"))
     add(1, "Actions de revue de direction en retard",
         sum(1 for a in ReviewAction.query.all() if a.is_overdue), url_for("reviews.index"))
+    from app.models import Indicator
+    add(1, "Écarts d'indicateurs à analyser", sum(len(i.open_gaps) for i in Indicator.query.filter_by(active=True).all()),
+        url_for("objectives.index") + "#ecarts")
     add(1, "Incidents ouverts", Incident.query.filter(Incident.status != IncidentStatus.CLOTURE).count(),
         url_for("incidents.index"))
     add(2, "Efficacité de non-conformités à vérifier", pilot.get("nc_verify", 0),

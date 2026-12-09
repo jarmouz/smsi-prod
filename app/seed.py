@@ -204,6 +204,14 @@ UPGRADE_DDL = [
     # Contexte (3.22) : surveillance des parties intéressées (orientations, axes, interfaces : create_all)
     "ALTER TABLE interested_parties ADD COLUMN IF NOT EXISTS monitoring TEXT NULL",
     "ALTER TABLE interested_parties ADD COLUMN IF NOT EXISTS monitoring_frequency VARCHAR(24) NULL",
+    # Indicateurs (3.23) : prochaine mesure, analyse des écarts (analystes : table créée par create_all)
+    "ALTER TABLE indicators ADD COLUMN IF NOT EXISTS next_measure_on DATE NULL",
+    "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS analysis_required BOOLEAN NOT NULL DEFAULT false",
+    "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS analyzed_at TIMESTAMP NULL",
+    "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS analyzed_by_id INTEGER NULL REFERENCES users(id)",
+    "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS decision VARCHAR(24) NULL",
+    "ALTER TABLE measurements ADD COLUMN IF NOT EXISTS nonconformity_id INTEGER NULL "
+    "REFERENCES nonconformities(id) ON DELETE SET NULL",
 ]
 
 # Tables rattachées à une organisation (voir TenantMixin)

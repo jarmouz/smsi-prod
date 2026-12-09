@@ -7,6 +7,7 @@ from flask_login import login_required, current_user
 
 from app.extensions import db
 from app.models import (NonConformity, CorrectiveAction, Control, User, Finding, Incident, Indicator, ContinuityTest,
+                        Measurement,
                         NcSource, NcSeverity, NcStatus, ActionStatus, FindingType, Role)
 from app.services.access import editor_required
 from app.services.audit_trail import log_event
@@ -98,6 +99,12 @@ def _prefill():
         nc.title = f"Écart révélé par l'incident {i.ref} : {i.title}"[:300]
         nc.description, nc.control_id, nc.detected_at = i.impact or i.description, i.control_id, i.detected_at
         nc.correction = i.resolution
+    elif (mid := request.args.get("mesure", type=int)) and (mm := db.session.get(Measurement, mid)) \
+            and mm.nonconformity_id is None:
+        from app.services import indicator_alerts
+        for k_, v_ in indicator_alerts.nc_draft_fields(mm).items():
+            setattr(nc, k_, v_)
+        nc.owner_id = current_user.id
     elif (kid := request.args.get("indicateur", type=int)) and (k := db.session.get(Indicator, kid)):
         nc.source = NcSource.SURVEILLANCE
         nc.title = f"Indicateur {k.ref} hors cible : {k.name}"[:300]
@@ -204,6 +211,12 @@ def _form(nc):
             _refresh_status(nc)
             fw_svc.links_from_form(nc, request.form)
             db.session.commit()
+            if creating and (mid := request.form.get("measurement_id", type=int)):
+                mm = db.session.get(Measurement, mid)
+                if mm is not None and mm.nonconformity_id is None:
+                    from app.services import indicator_alerts
+                    indicator_alerts.link_nc(mm, nc, current_user)
+                    db.session.commit()
             if creating and (rid := request.form.get("complaint_id", type=int)):
                 from app.models.quality import Complaint
                 if (cp := db.session.get(Complaint, rid)) and cp.nonconformity_id is None:
