@@ -1,0 +1,103 @@
+"""Matrice des habilitations affichée dans l'application (Mon compte > Rôles et droits).
+
+Elle décrit les contrôles réellement appliqués par le code (services/access.py,
+décorateurs des blueprints, règles particulières). Toute évolution d'un droit
+doit être reportée ici.
+
+Valeurs : True = autorisé, False = refusé, chaîne = autorisé sous condition
+(la chaîne est la condition affichée).
+"""
+
+ROLES = [
+    ("RSSI", "RSSI / Responsable SMSI",
+     "Administre l'organisation et le système de management : tout consulter, tout modifier, approuver, "
+     "supprimer, paramétrer."),
+    ("CONTRIBUTEUR", "Contributeur",
+     "Fait vivre le système au quotidien : crée et met à jour les objets opérationnels de tous les modules "
+     "(risques, actions, indicateurs, incidents, documents, preuves...). Il soumet les documents mais ne les "
+     "approuve pas, ne supprime pas en masse et n'accède pas à l'administration. Un pilote de processus, "
+     "un responsable d'actions ou un correspondant métier reçoit ce rôle."),
+    ("AUDITEUR", "Auditeur interne",
+     "Regard indépendant : consulte tout, planifie et conduit les audits, enregistre les constats, vérifie "
+     "l'efficacité des actions correctives. Il ne modifie pas les objets opérationnels qu'il audite."),
+    ("LECTEUR", "Lecteur",
+     "Consultation seule de tous les modules et exports (direction, observateur). Il accepte les politiques "
+     "qui lui sont destinées."),
+]
+
+_ALL = {"RSSI": True, "CONTRIBUTEUR": True, "AUDITEUR": True, "LECTEUR": True}
+_EDIT = {"RSSI": True, "CONTRIBUTEUR": True, "AUDITEUR": False, "LECTEUR": False}
+_AUDIT = {"RSSI": True, "CONTRIBUTEUR": False, "AUDITEUR": True, "LECTEUR": False}
+_RSSI = {"RSSI": True, "CONTRIBUTEUR": False, "AUDITEUR": False, "LECTEUR": False}
+
+
+def _with(base, **over):
+    d = dict(base)
+    d.update(over)
+    return d
+
+
+MATRIX = [
+    ("Consultation", [
+        ("Consulter le tableau de bord, les registres, les fiches et leur historique", _ALL),
+        ("Exporter (Excel, Word, PDF : DdA, registre des risques, inventaire...)", _ALL),
+        ("Lire et accepter les politiques qui lui sont destinées", _ALL),
+        ("Gérer son compte : mot de passe, double authentification", _ALL),
+    ]),
+    ("Contexte et planification (art. 4 et 6)", [
+        ("Modifier le périmètre du système de management", _RSSI),
+        ("Créer et modifier les enjeux et les parties intéressées", _EDIT),
+        ("Créer et modifier les objectifs, les indicateurs, saisir les mesures", _EDIT),
+        ("Créer et modifier les exigences légales et contractuelles", _EDIT),
+    ]),
+    ("Risques et opportunités", [
+        ("Créer et modifier les risques, les opportunités et leurs liens", _EDIT),
+        ("Gérer le plan de traitement (actions, avancement)", _EDIT),
+        ("Importer des scénarios de la bibliothèque ou un fichier Excel", _EDIT),
+        ("Accepter formellement un risque résiduel",
+         _with(_RSSI, CONTRIBUTEUR="S'il est propriétaire du risque", AUDITEUR="S'il est propriétaire du risque",
+               LECTEUR="S'il est propriétaire du risque")),
+    ]),
+    ("Mesures et documents", [
+        ("Mettre à jour la déclaration d'applicabilité (statut des mesures)", _EDIT),
+        ("Créer, modifier et soumettre un document à approbation", _EDIT),
+        ("Approuver, rejeter ou retirer un document", _RSSI),
+        ("Ajouter et modifier des preuves", _EDIT),
+        ("Déposer des fichiers dans l'espace documentaire et les pièces jointes", _EDIT),
+    ]),
+    ("Opérations", [
+        ("Actifs, fournisseurs, incidents, continuité, compétences, sensibilisation, vie privée, IA, "
+         "qualité, services informatiques : créer et modifier", _EDIT),
+        ("Demander un changement", _EDIT),
+        ("Approuver un changement",
+         _with(_RSSI, RSSI="Pas sa propre demande si le risque est moyen ou élevé")),
+        ("Revue post-implémentation d'un changement", _AUDIT),
+        ("Importer des données depuis Excel", _EDIT),
+    ]),
+    ("Audits et amélioration (art. 9 et 10)", [
+        ("Planifier les audits, gérer le programme, enregistrer et clore les constats", _AUDIT),
+        ("Suivre les actions correctives issues d'un audit", _EDIT),
+        ("Créer et traiter une non-conformité (analyse des causes, actions)", _EDIT),
+        ("Vérifier l'efficacité des actions et clôturer une non-conformité", _AUDIT),
+        ("Créer et modifier une revue de direction", _RSSI),
+        ("Suivre les actions décidées en revue de direction", _EDIT),
+    ]),
+    ("Actions en masse sur les listes", [
+        ("Exporter une sélection, réassigner, changer le statut", _EDIT),
+        ("Supprimer une sélection (avec confirmation, copie au journal)", _RSSI),
+    ]),
+    ("Administration", [
+        ("Gérer les utilisateurs et leurs rôles", _RSSI),
+        ("Paramètres : messagerie, double authentification obligatoire, déconnexion après inactivité", _RSSI),
+        ("Critères de risque, référentiels actifs, rappels, assistant IA", _RSSI),
+        ("Journal d'activité, jetons d'API, connecteurs d'inventaire", _RSSI),
+        ("Page de confiance publique : contenu et réponses aux demandes", _RSSI),
+    ]),
+]
+
+NOTES = [
+    "Un compte « lecture seule » (démonstration) ne peut rien modifier, quel que soit son rôle.",
+    "Le super-administrateur de la plateforme gère les organisations ; dans une organisation, il dispose des droits de son propre rôle.",
+    "Les droits s'appliquent à toute l'organisation : un contributeur peut modifier tous les objets opérationnels, "
+    "pas seulement ceux dont il est responsable.",
+]

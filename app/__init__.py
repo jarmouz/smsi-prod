@@ -24,6 +24,8 @@ def create_app(config_class=Config):
     _register_login(app)
     from app.services import tenancy, audit_trail, risk_criteria, charts
     tenancy.init_app(app)
+    from app.services import session_idle
+    session_idle.init_app(app)   # après l'organisation : le délai est un réglage d'organisation
     audit_trail.init_app(app)
     risk_criteria.init_app(app)
     from app.services import risk_links

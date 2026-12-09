@@ -16,6 +16,7 @@
   <select name="statut" onchange="this.form.submit()">
     <option value="">Tous statuts</option>
     {% for s in RiskStatus %}<option value="{{ s.value }}" {{ 'selected' if f_status==s.value }}>{{ s.label }}</option>{% endfor %}
+    <option value="ouverts" {{ 'selected' if f_status=='ouverts' }}>Ouverts (non clos)</option>
     <option value="a_reevaluer" {{ 'selected' if f_status=='a_reevaluer' }}>À réévaluer</option>
   </select>
   <select name="niveau" onchange="this.form.submit()">
@@ -28,7 +29,8 @@
     <option value="a_faire" {{ 'selected' if f_acc=='a_faire' }}>À accepter / ré-accepter</option>
     <option value="acceptes" {{ 'selected' if f_acc=='acceptes' }}>Acceptés</option>
   </select>
-  {% if f_status or f_level or f_acc or f_domain or f_nature or f_norm %}<a href="{{ url_for('risks.index') }}" class="btn btn--ghost btn--sm">Réinitialiser</a>{% endif %}
+  {% if f_cell %}<input type="hidden" name="cellule" value="{{ f_cell }}"><span class="appl appl--in" style="font-size:12px;">Matrice : vraisemblance {{ f_cell.split('-')[0] }} × impact {{ f_cell.split('-')[1] }} (résiduels, ouverts)</span>{% endif %}
+  {% if f_status or f_level or f_acc or f_domain or f_nature or f_norm or f_cell %}<a href="{{ url_for('risks.index') }}" class="btn btn--ghost btn--sm">Réinitialiser</a>{% endif %}
 </form>
 
 <div class="panel" style="margin-top:16px;">

@@ -118,14 +118,76 @@ def _prefill():
     return nc
 
 
+def _date_errors(nc, form):
+    """Dates incohérentes : vérification d'efficacité ou échéance d'action dans le passé.
+    Une date déjà enregistrée et laissée telle quelle reste acceptée (fiche en retard)."""
+    errors, today = [], date.today()
+    detected = _date(form.get("detected_at"))
+    eff = _date(form.get("effectiveness_due"))
+    if eff and not (nc is not None and nc.effectiveness_due == eff):
+        if eff < today:
+            errors.append("La vérification d'efficacité ne peut pas être prévue à une date passée.")
+        elif detected and eff < detected:
+            errors.append("La vérification d'efficacité ne peut pas précéder la date de détection.")
+    if any(due and due < today for _, _, due in _new_actions(form)):
+        errors.append("L'échéance d'une action corrective ne peut pas être dans le passé.")
+    return errors
+
+
+def _new_actions(form):
+    """Actions correctives saisies dans le formulaire : [(description, owner_id, échéance)]."""
+    descs, owners, dues = (form.getlist("action_description"), form.getlist("action_owner_id"),
+                           form.getlist("action_due_date"))
+    out = []
+    for i, desc in enumerate(descs):
+        desc = (desc or "").strip()
+        if not desc:
+            continue
+        owner = owners[i] if i < len(owners) else ""
+        out.append((desc, int(owner) if owner.isdigit() else None, _date(dues[i] if i < len(dues) else None)))
+    return out
+
+
+def _fill(nc, form):
+    nc.title = (form.get("title") or "").strip()
+    nc.description = form.get("description")
+    nc.source = NcSource(form.get("source", "AUTRE"))
+    nc.severity = NcSeverity(form.get("severity", "MINEURE"))
+    nc.detected_at = _date(form.get("detected_at"))
+    nc.detected_by = form.get("detected_by")
+    nc.clause = (form.get("clause") or "").strip() or None
+    nc.control_id = form.get("control_id", type=int) or None
+    nc.owner_id = form.get("owner_id", type=int) or None
+    nc.correction = form.get("correction")
+    nc.cause_method = form.get("cause_method") or None
+    nc.root_cause = form.get("root_cause")
+    nc.extent = form.get("extent")
+    nc.isms_changes = form.get("isms_changes")
+    nc.effectiveness_due = _date(form.get("effectiveness_due"))
+    if form.get("q_present"):            # ISO 9001 : élément de sortie non conforme (8.7)
+        from app.models.quality import NC_KINDS, NC_DISPOSITIONS
+        k, d = form.get("nc_kind") or None, form.get("disposition") or None
+        nc.nc_kind = k if k in NC_KINDS else None
+        nc.product = ((form.get("product") or "").strip()[:300] or None) if nc.nc_kind else None
+        nc.disposition = (d if d in NC_DISPOSITIONS else None) if nc.nc_kind else None
+
+
 def _form(nc):
     users = User.query.filter_by(is_active_flag=True).order_by(User.name).all()
     controls = Control.of().order_by(Control.id).all()
     draft = nc or _prefill()
+    pending = []
     if request.method == "POST":
         title = (request.form.get("title") or "").strip()
-        if not title:
-            flash("L'intitulé de la non-conformité est obligatoire.", "danger")
+        errors = ([] if title else ["L'intitulé de la non-conformité est obligatoire."]) + _date_errors(nc, request.form)
+        if errors:
+            for e in errors:
+                flash(e, "danger")
+            # la saisie est conservée : brouillon hors session, rien n'est enregistré
+            draft = NonConformity(finding_id=request.form.get("finding_id", type=int) or None,
+                                  incident_id=request.form.get("incident_id", type=int) or None)
+            _fill(draft, request.form)
+            pending = _new_actions(request.form)
         else:
             creating = nc is None
             if creating:
@@ -133,28 +195,12 @@ def _form(nc):
                 nc.finding_id = request.form.get("finding_id", type=int) or None
                 nc.incident_id = request.form.get("incident_id", type=int) or None
                 db.session.add(nc)
-            nc.title = title
-            nc.description = request.form.get("description")
-            nc.source = NcSource(request.form.get("source", "AUTRE"))
-            nc.severity = NcSeverity(request.form.get("severity", "MINEURE"))
-            nc.detected_at = _date(request.form.get("detected_at"))
-            nc.detected_by = request.form.get("detected_by")
-            nc.clause = (request.form.get("clause") or "").strip() or None
-            nc.control_id = request.form.get("control_id", type=int) or None
-            nc.owner_id = request.form.get("owner_id", type=int) or None
-            nc.correction = request.form.get("correction")
-            nc.cause_method = request.form.get("cause_method") or None
-            nc.root_cause = request.form.get("root_cause")
-            nc.extent = request.form.get("extent")
-            nc.isms_changes = request.form.get("isms_changes")
-            nc.effectiveness_due = _date(request.form.get("effectiveness_due"))
+            _fill(nc, request.form)
             db.session.flush()
-            if request.form.get("q_present"):            # ISO 9001 : élément de sortie non conforme (8.7)
-                from app.models.quality import NC_KINDS, NC_DISPOSITIONS
-                k, d = request.form.get("nc_kind") or None, request.form.get("disposition") or None
-                nc.nc_kind = k if k in NC_KINDS else None
-                nc.product = ((request.form.get("product") or "").strip()[:300] or None) if nc.nc_kind else None
-                nc.disposition = (d if d in NC_DISPOSITIONS else None) if nc.nc_kind else None
+            added = _new_actions(request.form)
+            for desc, owner_id, due in added:
+                nc.actions.append(CorrectiveAction(description=desc, owner_id=owner_id, due_date=due))
+            db.session.flush()
             _refresh_status(nc)
             fw_svc.links_from_form(nc, request.form)
             db.session.commit()
@@ -163,10 +209,12 @@ def _form(nc):
                 if (cp := db.session.get(Complaint, rid)) and cp.nonconformity_id is None:
                     cp.nonconformity_id = nc.id
                     db.session.commit()
-            flash(f"Non-conformité {nc.ref} enregistrée.", "success")
+            flash(f"Non-conformité {nc.ref} enregistrée" + (f" avec {len(added)} action(s) corrective(s)." if added else "."),
+                  "success")
             return redirect(url_for("nonconformities.detail", nc_id=nc.id))
     return render_template("nonconformities/form.html", nc=nc, draft=draft, users=users, controls=controls,
-                           NcSource=NcSource, NcSeverity=NcSeverity, methods=CAUSE_METHODS)
+                           NcSource=NcSource, NcSeverity=NcSeverity, methods=CAUSE_METHODS,
+                           pending=pending, today=date.today())
 
 
 @bp.route("/<int:nc_id>")
@@ -175,7 +223,7 @@ def detail(nc_id):
     nc = db.session.get(NonConformity, nc_id) or abort(404)
     users = User.query.filter_by(is_active_flag=True).order_by(User.name).all()
     return render_template("nonconformities/detail.html", nc=nc, users=users, ActionStatus=ActionStatus,
-                           can_verify=_can_verify())
+                           can_verify=_can_verify(), today_iso=date.today().isoformat())
 
 
 @bp.route("/<int:nc_id>/action", methods=["POST"])
@@ -183,12 +231,15 @@ def detail(nc_id):
 def add_action(nc_id):
     nc = db.session.get(NonConformity, nc_id) or abort(404)
     desc = (request.form.get("description") or "").strip()
+    due = _date(request.form.get("due_date"))
     if nc.status == NcStatus.CLOTUREE:
         flash("Non-conformité clôturée.", "warning")
+    elif due and due < date.today():
+        flash("L'échéance d'une action corrective ne peut pas être dans le passé.", "danger")
     elif desc:
         db.session.add(CorrectiveAction(nonconformity_id=nc.id, description=desc,
                                         owner_id=request.form.get("owner_id", type=int) or None,
-                                        due_date=_date(request.form.get("due_date"))))
+                                        due_date=due))
         db.session.flush()
         db.session.refresh(nc)
         _refresh_status(nc)

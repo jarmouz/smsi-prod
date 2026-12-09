@@ -378,6 +378,28 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Retours de recette BFI, lot A (3.21.0)
+
+- **Déconnexion après inactivité** : 30 minutes par défaut, réglables de 5 à 480 par
+  l'administrateur (Administration > Paramètres). Un avertissement apparaît deux
+  minutes avant avec un bouton « Rester connecté » ; l'activité est partagée entre
+  les onglets. L'option « Rester connecté » de la page de connexion est retirée, et
+  les sessions ouvertes avant cette version doivent se reconnecter une fois. Chaque
+  déconnexion automatique est inscrite au journal.
+- **Non-conformités** : les actions correctives (c) se saisissent dès la création de
+  la fiche, avec responsable et échéance, à côté de la correction immédiate. La
+  vérification d'efficacité ne peut plus être prévue dans le passé ni avant la date
+  de détection, une échéance d'action non plus ; une date déjà enregistrée reste
+  acceptée. En cas d'erreur, la saisie est conservée.
+- **Tableau de bord** : chaque compteur mène à la liste correspondante (risques
+  ouverts, à accepter, à réévaluer, plan de traitement, opportunités, indicateurs,
+  objectifs, fournisseurs, exigences, revue de direction), et chaque case non vide de
+  la matrice ouvre le registre filtré sur cette vraisemblance et cet impact.
+- **Rôles et droits** (Mon compte > Voir les droits, Administration > Utilisateurs) :
+  description de chaque rôle et matrice des habilitations (consultation, création,
+  modification, approbation, suppression, administration), avec le rôle de
+  l'utilisateur mis en évidence (app/services/roles_matrix.py).
+
 ### Liens courts dans leur cadre (3.20.2)
 
 - Toute URL, quelle que soit sa longueur, se coupe si elle dépasse son cadre ; dans
@@ -558,6 +580,8 @@ retard, documents à revoir, prochaine revue de direction.
 | **Contributeur** | Création/édition des objets opérationnels |
 | **Auditeur** | Gestion des audits et constats |
 | **Lecteur** | Lecture seule (ex. direction) |
+
+Le détail par action est affiché dans l'application : Mon compte > Voir les droits.
 
 ## Démarrage (Docker)
 

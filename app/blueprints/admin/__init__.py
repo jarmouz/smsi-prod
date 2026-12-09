@@ -142,6 +142,8 @@ def settings_page():
     v["smtp_use_ssl"] = settings_svc.get_bool("smtp_use_ssl", False)
     v["notifications_enabled"] = settings_svc.get_bool("notifications_enabled", True)
     v["mfa_required"] = settings_svc.get_bool("mfa_required", False)
+    from app.services import session_idle
+    v["session_idle_minutes"] = session_idle.idle_minutes()
     v["storage_backend"] = storage_svc.backend()
     v["nextcloud_url"] = settings_svc.get("app_base_url") and "" or ""  # placeholder
     from flask import current_app
@@ -180,6 +182,12 @@ def save_settings():
         "mfa_required": "1" if request.form.get("mfa_required") else "0",
         "app_base_url": request.form.get("app_base_url", "").strip(),
     })
+    from app.services import session_idle
+    from app.services.audit_trail import log_event
+    idle = session_idle.clamp(request.form.get("session_idle_minutes"))
+    if str(idle) != str(settings_svc.get("session_idle_minutes", "")):
+        settings_svc.set_many({"session_idle_minutes": idle})
+        log_event("settings", f"Déconnexion automatique après {idle} min d'inactivité")
     pwd = request.form.get("smtp_password", "")
     if pwd:
         settings_svc.set_many({"smtp_password": pwd})

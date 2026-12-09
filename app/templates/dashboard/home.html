@@ -101,7 +101,7 @@
                 {% for l in range(risk.n_l, 0, -1) %}
                 <tr><th>{{ l }}</th>
                   {% for i in range(1, risk.n_i + 1) %}{% set cnt = risk.matrix[(l,i)]|length %}
-                  <td><div class="cell" style="background:{{ cell_color(l*i) }};{{ 'color:#1F2937;' if risk_level(l*i) == 'modere' }}{{ 'opacity:.28' if cnt==0 }}">{{ cnt if cnt else '' }}</div></td>
+                  <td>{% if cnt %}<a class="cell cell--link" href="{{ url_for('risks.index', cellule=l ~ '-' ~ i) }}" title="{{ cnt }} risque(s) : vraisemblance {{ l }}, impact {{ i }}" style="background:{{ cell_color(l*i) }};{{ 'color:#1F2937;' if risk_level(l*i) == 'modere' }}">{{ cnt }}</a>{% else %}<div class="cell" style="background:{{ cell_color(l*i) }};opacity:.28"></div>{% endif %}</td>
                   {% endfor %}</tr>
                 {% endfor %}
                 <tr><th></th>{% for i in range(1, risk.n_i + 1) %}<th>{{ i }}</th>{% endfor %}</tr>
@@ -109,13 +109,13 @@
             </div>
             <div class="axis-label" style="text-align:center;margin-top:6px;padding-left:34px;">Impact</div>
           </div>
-          <div class="meta-list" style="flex:1;min-width:200px;font-size:12.5px;">
-            <div><span>Risques ouverts</span><b>{{ risk.open }}</b></div>
-            <div><span>À accepter / ré-accepter</span><b>{% if risk.to_accept %}<a href="{{ url_for('risks.index', acceptation='a_faire') }}">{{ risk.to_accept }}</a>{% else %}0{% endif %}</b></div>
-            <div><span>À réévaluer</span><b>{% if risk.reassess %}<a href="{{ url_for('risks.index', statut='a_reevaluer') }}">{{ risk.reassess }}</a>{% else %}0{% endif %}</b></div>
-            <div><span>Actions de traitement</span><b>{{ risk.actions_open }} ouverte(s){% if risk.actions_late %} · <a href="{{ url_for('risks.plan', etat='retard') }}" style="color:var(--red-600);">{{ risk.actions_late }} en retard</a>{% endif %}</b></div>
-            <div><span>Avancement du plan</span><b>{{ risk.plan_pct ~ ' %' if risk.plan_pct is not none else '-' }}</b></div>
-            <div><span>Opportunités ouvertes</span><b>{{ risk.opportunities }}</b></div>
+          <div class="meta-list meta-list--links" style="flex:1;min-width:200px;font-size:12.5px;">
+            <a href="{{ url_for('risks.index', statut='ouverts', nature='risques') }}"><span>Risques ouverts</span><b>{{ risk.open }}</b></a>
+            <a href="{{ url_for('risks.index', acceptation='a_faire') }}"><span>À accepter / ré-accepter</span><b>{{ risk.to_accept }}</b></a>
+            <a href="{{ url_for('risks.index', statut='a_reevaluer') }}"><span>À réévaluer</span><b>{{ risk.reassess }}</b></a>
+            <a href="{{ url_for('risks.plan', etat='retard') if risk.actions_late else url_for('risks.plan') }}"><span>Actions de traitement</span><b>{{ risk.actions_open }} ouverte(s){% if risk.actions_late %} · <span style="color:var(--red-600);">{{ risk.actions_late }} en retard</span>{% endif %}</b></a>
+            <a href="{{ url_for('risks.plan') }}"><span>Avancement du plan</span><b>{{ risk.plan_pct ~ ' %' if risk.plan_pct is not none else '-' }}</b></a>
+            <a href="{{ url_for('risks.index', nature='opportunites', statut='ouverts') }}"><span>Opportunités ouvertes</span><b>{{ risk.opportunities }}</b></a>
           </div>
         </div>
       </div>
@@ -139,7 +139,7 @@
 
     {#- Risques prioritaires -#}
     <div class="panel">
-      <div class="panel__head"><h2>Risques prioritaires</h2></div>
+      <div class="panel__head"><h2>Risques prioritaires</h2><div class="spacer"></div><a href="{{ url_for('risks.index', statut='ouverts', nature='risques') }}" class="btn btn--subtle btn--sm">Tous les risques</a></div>
       <div class="panel__body--flush">
         {% if risk.high %}
         <div class="table-wrap"><table class="grid"><tbody>
@@ -157,20 +157,20 @@
 
     {#- Pilotage -#}
     <div class="panel">
-      <div class="panel__head"><h2>Pilotage</h2></div>
-      <div class="panel__body"><div class="meta-list" style="font-size:12.5px;">
-        <div><span><a href="{{ url_for('objectives.index') }}">Indicateurs dans la cible</a></span><b>{{ pilot.kpi_ok }}/{{ pilot.kpi_total }}{% if pilot.kpi_due %} · {{ pilot.kpi_due }} mesure(s) attendue(s){% endif %}</b></div>
-        <div><span><a href="{{ url_for('objectives.index') }}">Objectifs atteints</a></span><b>{{ pilot.obj_reached }}/{{ pilot.obj_total }}{% if pilot.obj_overdue %} · {{ pilot.obj_overdue }} en retard{% endif %}</b></div>
-        <div><span><a href="{{ url_for('suppliers.index', ecarts=1) }}">Fournisseurs avec écarts</a></span><b>{{ pilot.sup_gaps }}/{{ pilot.sup_total }}</b></div>
-        <div><span><a href="{{ url_for('requirements.index') }}">Exigences légales à traiter</a></span><b>{{ pilot.req_nok }}/{{ pilot.req_total }}{% if pilot.req_todo %} · {{ pilot.req_todo }} à évaluer{% endif %}</b></div>
+      <div class="panel__head"><h2>Pilotage</h2><div class="spacer"></div><a href="{{ url_for('objectives.index') }}" class="btn btn--subtle btn--sm">Objectifs et indicateurs</a></div>
+      <div class="panel__body"><div class="meta-list meta-list--links" style="font-size:12.5px;">
+        <a href="{{ url_for('objectives.index') }}"><span>Indicateurs dans la cible</span><b>{{ pilot.kpi_ok }}/{{ pilot.kpi_total }}{% if pilot.kpi_due %} · {{ pilot.kpi_due }} mesure(s) attendue(s){% endif %}</b></div>
+        <a href="{{ url_for('objectives.index') }}"><span>Objectifs atteints</span><b>{{ pilot.obj_reached }}/{{ pilot.obj_total }}{% if pilot.obj_overdue %} · {{ pilot.obj_overdue }} en retard{% endif %}</b></div>
+        <a href="{{ url_for('suppliers.index', ecarts=1) }}"><span>Fournisseurs avec écarts</span><b>{{ pilot.sup_gaps }}/{{ pilot.sup_total }}</b></a>
+        <a href="{{ url_for('requirements.index') }}"><span>Exigences légales à traiter</span><b>{{ pilot.req_nok }}/{{ pilot.req_total }}{% if pilot.req_todo %} · {{ pilot.req_todo }} à évaluer{% endif %}</b></a>
       </div></div>
     </div>
 
     {% if next_review %}
-    <div class="panel"><div class="panel__body" style="display:flex;align-items:center;gap:12px;">
+    <a class="panel panel--link" href="{{ url_for('reviews.detail', review_id=next_review.id) }}"><div class="panel__body" style="display:flex;align-items:center;gap:12px;">
       <div style="flex:1;"><b style="font-family:var(--font-display);">Prochaine revue de direction</b><div class="muted" style="font-size:12.5px;">{{ next_review.title }} - {{ next_review.review_date|d }}</div></div>
-      <a href="{{ url_for('reviews.detail', review_id=next_review.id) }}" class="btn btn--ghost btn--sm">Voir</a>
-    </div></div>
+      <span class="btn btn--ghost btn--sm">Voir</span>
+    </div></a>
     {% endif %}
   </div>
 </div>

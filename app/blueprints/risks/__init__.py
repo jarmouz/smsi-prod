@@ -154,6 +154,19 @@ def index():
     elif f_nature == "risques":
         q = q.filter(Risk.nature.is_(None))
     risks = q.all()
+    if f_status == "ouverts":                     # tableau de bord : risques ouverts
+        risks = [r for r in risks if r.status.is_open]
+    # Cellule de la matrice du tableau de bord (vraisemblance-impact résiduels, risques ouverts)
+    f_cell, cell = request.args.get("cellule"), None
+    try:
+        cell = tuple(int(x) for x in (f_cell or "").split("-", 1)) if f_cell else None
+    except ValueError:
+        cell = None
+    if cell and len(cell) == 2:
+        risks = [r for r in risks if r.status.is_open and not r.is_opportunity and
+                 ((r.residual_likelihood or r.likelihood), (r.residual_impact or r.impact)) == cell]
+    else:
+        f_cell = None
     active = fw_svc.active()
     if f_norm in {f.code for f in active}:
         risks = [r for r in risks if r.concerns(f_norm)]
@@ -166,7 +179,7 @@ def index():
         risks = [r for r in risks if r.acceptance_state == "valid"]
     risks.sort(key=lambda r: (r.is_opportunity, -r.effective_score))
     return render_template("risks/index.html", risks=risks, f_status=f_status, f_level=f_level, f_acc=f_acc,
-                           f_domain=f_domain, f_nature=f_nature, f_norm=f_norm, fw_list=active,
+                           f_domain=f_domain, f_nature=f_nature, f_norm=f_norm, fw_list=active, f_cell=f_cell,
                            domains=domains_for([f.code for f in active]))
 
 

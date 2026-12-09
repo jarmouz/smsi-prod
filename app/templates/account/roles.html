@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Rôles et droits - {{ APP_NAME }}{% endblock %}
+{% block heading %}Rôles et droits{% endblock %}
+{% block topactions %}{% if current_user.is_admin %}<a href="{{ url_for('admin.users') }}" class="btn btn--ghost btn--sm">Utilisateurs</a>{% endif %}<a href="{{ url_for('account.home') }}" class="btn btn--ghost btn--sm">Mon compte</a>{% endblock %}
+{% block content %}
+<div class="role-cards">
+  {% for code, label, desc in roles %}
+  <div class="panel{{ ' role-card--mine' if current_user.role.value == code }}"><div class="panel__body">
+    <b style="font-family:var(--font-display);">{{ label }}</b>{% if current_user.role.value == code %} <span class="appl appl--in" style="font-size:11px;">Votre rôle</span>{% endif %}
+    <p class="muted" style="font-size:12.5px;margin:6px 0 0;">{{ desc }}</p>
+  </div></div>
+  {% endfor %}
+</div>
+
+<div class="panel" style="margin-top:16px;">
+  <div class="panel__head"><h2>Matrice des habilitations</h2></div>
+  <div class="panel__body--flush"><div class="table-wrap">
+    <table class="grid role-matrix" data-nopage>
+      <thead><tr><th scope="col">Action</th>{% for code, label, desc in roles %}<th scope="col" class="rm-col{{ ' rm-mine' if current_user.role.value == code }}">{{ label.split(' / ')[0] }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for section, rows in matrix %}
+        <tr class="rm-section"><th colspan="{{ roles|length + 1 }}" scope="colgroup">{{ section }}</th></tr>
+        {% for action, rights in rows %}
+        <tr>
+          <th scope="row" class="rm-action">{{ action }}</th>
+          {% for code, label, desc in roles %}{% set v = rights[code] %}
+          <td class="rm-col{{ ' rm-mine' if current_user.role.value == code }}">
+            {% if v is sameas true %}<span class="rm-yes" aria-hidden="true">✓</span><span class="sr-only">Oui</span>
+            {% elif v is sameas false %}<span class="rm-no" aria-hidden="true">-</span><span class="sr-only">Non</span>
+            {% else %}<span class="rm-cond">{{ v }}</span>{% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% endfor %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</div>
+
+<div class="panel" style="margin-top:16px;"><div class="panel__body">
+  <ul style="margin:0;padding-left:18px;font-size:12.5px;" class="stack">
+    {% for n in notes %}<li>{{ n }}</li>{% endfor %}
+  </ul>
+</div></div>
+{% endblock %}

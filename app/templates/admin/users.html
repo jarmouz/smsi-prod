@@ -1,6 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Utilisateurs - {{ APP_NAME }}{% endblock %}
 {% block heading %}Utilisateurs{% endblock %}
+{% block topactions %}<a href="{{ url_for('account.roles') }}" class="btn btn--subtle btn--sm">Rôles et droits</a>{% endblock %}
 {% block content %}
 <div class="detail-grid">
   <div class="panel">

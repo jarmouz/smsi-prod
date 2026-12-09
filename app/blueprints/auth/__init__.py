@@ -23,7 +23,10 @@ def _complete_login(user, remember, nxt, how):
     user.reset_failures()
     db.session.commit()
     session.pop(MFA_PENDING, None)
-    login_user(user, remember=remember)
+    # « Rester connecté » abandonné (3.21) : la déconnexion après inactivité s'applique à tous.
+    login_user(user, remember=False)
+    from app.services import session_idle
+    session_idle.mark_login()
     log_event("login", f"Connexion réussie ({how})", user=user)
     return redirect(_safe_next(nxt) or url_for("dashboard.home"))
 

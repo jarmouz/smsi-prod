@@ -346,6 +346,18 @@ input:focus, select:focus, textarea:focus {
 .meta-list > div { display: grid; grid-template-columns: 128px 1fr; gap: 6px 16px; align-items: start; }
 .meta-list > div > span, .meta-list dt { color: var(--text-dim); font-weight: 500; }
 .meta-list > div > b, .meta-list dd { margin: 0; font-weight: 600; color: var(--ink-900); }
+/* Tableau de bord : chaque ligne de compteur mène à la liste correspondante */
+.meta-list--links > a { display: grid; grid-template-columns: 128px 1fr; gap: 6px 16px; align-items: start;
+  color: inherit; text-decoration: none; margin: -4px -6px; padding: 4px 6px; border-radius: var(--radius-sm); }
+.meta-list--links > a > span { color: var(--text-dim); font-weight: 500; }
+.meta-list--links > a > b { font-weight: 600; color: var(--ink-900); overflow-wrap: anywhere; }
+.meta-list--links > a:hover, .meta-list--links > a:focus-visible { background: var(--paper); }
+.meta-list--links > a:hover > span { color: var(--acc, var(--teal-700)); text-decoration: underline; }
+.matrix .cell--link { display: flex; align-items: center; justify-content: center; color: inherit; text-decoration: none; }
+.matrix .cell--link:hover, .matrix .cell--link:focus-visible { outline: 2px solid var(--ink-900); outline-offset: -2px; }
+a.panel--link { display: block; color: inherit; text-decoration: none; }
+a.panel--link:hover { border-color: var(--teal-500); }
+@media (max-width: 359px) { .meta-list--links > a { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 .timeline { list-style: none; margin: 0; padding: 0; }
 .timeline li {
@@ -388,6 +400,10 @@ input:focus, select:focus, textarea:focus {
 .flash--success { background: var(--green-050); border-color: #bfe3cb; color: var(--green-700); }
 .flash--danger  { background: var(--red-050);   border-color: #f0c4bd; color: var(--red-600); }
 .flash--warning { background: var(--amber-050); border-color: var(--sig-amber); color: var(--amber-700); }
+/* Avertissement de déconnexion après inactivité */
+.idle-warn { position: fixed; z-index: 1000; right: 16px; bottom: 16px; max-width: min(440px, calc(100vw - 32px));
+  box-shadow: 0 6px 24px rgba(0,0,0,.18); flex-wrap: wrap; justify-content: space-between; }
+.idle-warn[hidden] { display: none; }
 
 /* ------------------------------------------------------------ Empty state */
 .empty { text-align: center; padding: 46px 20px; color: var(--text-dim); }
@@ -963,3 +979,16 @@ td.td-long { min-width: 180px; }
 @media (max-width: 640px) { .lib-body .meta-list > div { grid-template-columns: minmax(0, 1fr); } }
 /* Très petit écran : le libellé passe au-dessus de sa valeur, qui garde ainsi toute la largeur. */
 @media (max-width: 359px) { .meta-list > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+/* Rôles et droits (3.21) */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.role-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.role-card--mine { border-color: var(--teal-500); }
+.role-matrix .rm-section th { background: var(--paper); font-family: var(--font-display); font-size: 12.5px; text-align: left; }
+.role-matrix .rm-action { font-weight: 500; text-align: left; font-size: 12.5px; min-width: 220px; }
+.role-matrix .rm-col { text-align: center; width: 120px; font-size: 12px; }
+.role-matrix th.rm-col { white-space: nowrap; }
+.role-matrix .rm-mine { background: rgba(47, 123, 234, .07); }
+.role-matrix .rm-yes { color: var(--teal-700); font-weight: 700; font-size: 14px; }
+.role-matrix .rm-no { color: var(--text-dim); }
+.role-matrix .rm-cond { color: var(--amber-700); font-size: 11.5px; }

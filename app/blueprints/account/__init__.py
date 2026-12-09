@@ -41,6 +41,15 @@ def home():
                            mfa_required=mfa_required_for(current_user))
 
 
+@bp.route("/roles")
+@login_required
+def roles():
+    """Matrice des habilitations : ce que chaque rôle peut faire dans l'application."""
+    from app.services import roles_matrix
+    return render_template("account/roles.html", roles=roles_matrix.ROLES, matrix=roles_matrix.MATRIX,
+                           notes=roles_matrix.NOTES)
+
+
 @bp.route("/mot-de-passe", methods=["POST"])
 @login_required
 def change_password():

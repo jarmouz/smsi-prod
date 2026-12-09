@@ -37,13 +37,40 @@
     <div class="field"><label>a) Correction immédiate : maîtriser et corriger, faire face aux conséquences</label><textarea name="correction" rows="2">{{ d.correction or '' }}</textarea></div>
     <div class="form-grid">
       <div class="field"><label>b) Méthode d'analyse des causes</label><select name="cause_method"><option value="">-</option>{% for m in methods %}<option {{ 'selected' if d.cause_method==m }}>{{ m }}</option>{% endfor %}</select></div>
-      <div class="field"><label>Vérification d'efficacité prévue le</label><input type="date" name="effectiveness_due" value="{{ d.effectiveness_due.isoformat() if d.effectiveness_due else '' }}"></div>
+      <div class="field"><label>Vérification d'efficacité prévue le</label><input type="date" name="effectiveness_due" value="{{ d.effectiveness_due.isoformat() if d.effectiveness_due else '' }}"{% if not (nc and nc.effectiveness_due and nc.effectiveness_due < today) %} min="{{ today.isoformat() }}"{% endif %}></div>
     </div>
     <div class="field"><label>b) Cause(s) racine(s)</label><textarea name="root_cause" rows="3">{{ d.root_cause or '' }}</textarea></div>
     <div class="field"><label>b) Non-conformités similaires existantes ou susceptibles de se produire</label><textarea name="extent" rows="2">{{ d.extent or '' }}</textarea></div>
     <div class="field"><label>e) Modifications à apporter au système de management</label><textarea name="isms_changes" rows="2" placeholder="Ex. mise à jour de la procédure, nouvel indicateur, risque réévalué...">{{ d.isms_changes or '' }}</textarea></div>
-    <p class="muted" style="font-size:11.5px;margin:0;">c) Les actions correctives s'ajoutent sur la fiche ; d) l'efficacité est vérifiée par le RSSI ou un auditeur avant clôture.</p>{% with fw_entity=nc %}{% include "partials/framework_picker.html" %}{% endwith %}
+    <div class="field"><label>c) Actions correctives pour éliminer la cause</label>
+      {% if nc and nc.actions %}<ul class="muted" style="font-size:12.5px;margin:0 0 8px;padding-left:18px;">{% for ac in nc.actions %}<li>{{ ac.description }}{{ ' - ' + ac.owner.name if ac.owner }}{{ ' - ' ~ (ac.due_date|d) if ac.due_date }} <span>({{ ac.status.label }})</span></li>{% endfor %}</ul>{% endif %}
+      <div id="nc-actions" class="stack" style="gap:6px;">
+        {% set rows = pending if pending else [('', None, None)] %}
+        {% for desc, owner_id, due in rows %}
+        <div class="nc-action-row" style="display:flex;flex-wrap:wrap;gap:6px;">
+          <input type="text" name="action_description" value="{{ desc }}" placeholder="{{ 'Nouvelle action' if nc and nc.actions else 'Action' }} : ex. revoir la procédure de revue des accès" aria-label="Action corrective" style="flex:1 1 220px;min-width:0;">
+          <select name="action_owner_id" aria-label="Responsable de l'action" style="width:auto;"><option value="">Responsable</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if owner_id == u.id }}>{{ u.name }}</option>{% endfor %}</select>
+          <input type="date" name="action_due_date" aria-label="Échéance de l'action" min="{{ today.isoformat() }}" value="{{ due.isoformat() if due else '' }}" style="width:auto;">
+        </div>
+        {% endfor %}
+      </div>
+      <div><button type="button" class="btn btn--subtle btn--sm" id="nc-action-add" style="margin-top:6px;">+ Ajouter une action</button></div>
+    </div>
+    <p class="muted" style="font-size:11.5px;margin:0;">d) L'efficacité est vérifiée par le RSSI ou un auditeur avant clôture, une fois la cause analysée et les actions réalisées.</p>{% with fw_entity=nc %}{% include "partials/framework_picker.html" %}{% endwith %}
     <div><button class="btn btn--primary" type="submit">Enregistrer</button></div>
   </div></div>
 </form>
+<script>
+(function () {
+  var box = document.getElementById('nc-actions'), add = document.getElementById('nc-action-add');
+  if (!box || !add) return;
+  add.addEventListener('click', function () {
+    var rows = box.querySelectorAll('.nc-action-row'), row = rows[rows.length - 1].cloneNode(true);
+    row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+    row.querySelectorAll('select').forEach(function (s) { s.selectedIndex = 0; });
+    box.appendChild(row);
+    row.querySelector('input').focus();
+  });
+})();
+</script>
 {% endblock %}

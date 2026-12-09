@@ -9,7 +9,7 @@
       <div class="panel__body"><div class="meta-list">
         <div><span>Nom</span><b>{{ current_user.name }}</b></div>
         <div><span>E-mail</span><b>{{ current_user.email }}</b></div>
-        <div><span>Rôle</span><b>{{ current_user.role_label }}{{ ' - lecture seule' if current_user.is_readonly }}</b></div>
+        <div><span>Rôle</span><b>{{ current_user.role_label }}{{ ' - lecture seule' if current_user.is_readonly }} <a href="{{ url_for('account.roles') }}" style="font-weight:500;font-size:12px;">Voir les droits</a></b></div>
         <div><span>Organisation</span><b>{{ current_org.name if current_org else '-' }}</b></div>
         <div><span>Mot de passe modifié le</span><b>{{ current_user.password_changed_at|dt }}</b></div>
       </div></div>

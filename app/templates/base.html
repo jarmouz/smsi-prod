@@ -324,6 +324,55 @@
   });
 })();
 </script>
+{% if current_user.is_authenticated and session_idle_seconds %}
+<div id="idle-warn" class="flash flash--warning idle-warn" role="alertdialog" aria-live="assertive" aria-labelledby="idle-warn-t" hidden>
+  <span id="idle-warn-t">Sans activité, vous serez déconnecté dans <strong id="idle-warn-left">2 min</strong>.</span>
+  <button type="button" class="btn btn--primary btn--sm" id="idle-warn-keep">Rester connecté</button>
+</div>
+<script>
+(function () {
+  // Déconnexion après inactivité : avertissement 2 min avant, partagé entre onglets
+  var TIMEOUT = {{ session_idle_seconds|int }}, WARN = 120, KEY = 'integra.idle.deadline';
+  var box = document.getElementById('idle-warn'), left = document.getElementById('idle-warn-left');
+  var csrf = (document.querySelector('meta[name=csrf-token]') || {}).content;
+  var ls = { get: function () { try { return parseInt(localStorage.getItem(KEY) || '0', 10); } catch (e) { return 0; } },
+             set: function (v) { try { localStorage.setItem(KEY, String(v)); } catch (e) {} } };
+  var deadline = Date.now() + TIMEOUT * 1000, checking = false;
+  ls.set(deadline);   // l'ouverture de cette page compte comme une activité
+  var expire = function () { window.location.reload(); };
+  var fmt = function (s) { return s >= 60 ? Math.ceil(s / 60) + ' min' : Math.max(s, 0) + ' s'; };
+  var check = function () {
+    // un autre onglet a pu prolonger la session
+    var shared = ls.get(); if (shared > deadline) deadline = shared;
+    var rest = Math.round((deadline - Date.now()) / 1000);
+    if (rest > WARN) { box.hidden = true; return; }
+    if (checking) return;
+    checking = true;
+    fetch('{{ url_for("session_idle.status") }}', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : { active: false }; })
+      .then(function (d) {
+        checking = false;
+        if (!d.active || d.remaining <= 0) return expire();
+        deadline = Date.now() + d.remaining * 1000;
+        box.hidden = d.remaining > WARN;
+        left.textContent = fmt(d.remaining);
+      })
+      .catch(function () { checking = false; });
+  };
+  document.getElementById('idle-warn-keep').addEventListener('click', function () {
+    fetch('{{ url_for("session_idle.keep_alive") }}', { method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRFToken': csrf, 'Accept': 'application/json' } })
+      .then(function (r) { return r.ok ? r.json() : { active: false }; })
+      .then(function (d) {
+        if (!d.active) return expire();
+        deadline = Date.now() + d.timeout * 1000; ls.set(deadline); box.hidden = true;
+      });
+  });
+  window.addEventListener('storage', function (e) { if (e.key === KEY) check(); });
+  setInterval(check, 5000);
+})();
+</script>
+{% endif %}
 {% if current_user.is_authenticated %}<script src="{{ url_for('static', filename='js/lists.js') }}" defer></script>{% endif %}
 </body>
 </html>
