@@ -196,6 +196,20 @@ def _d(v):
     return v.strftime("%d/%m/%Y") if v else ""
 
 
+def _with_norms(title, rows, widths, items, cmap, names, inherit=None):
+    """Ajoute la colonne « Normes » (plusieurs normes actives) : rattachements de chaque ligne,
+    « Toutes » si l'élément est commun. rows[0] = en-têtes, rows[i] correspond à items[i-1]."""
+    if len(names) < 2:
+        return title, rows, widths
+    out = [rows[0] + ["Normes"]]
+    for r, x in zip(rows[1:], items):
+        codes = cmap.get(x.id) or (inherit(x) if inherit else set())
+        out.append(r + [", ".join(sorted(names.get(c, c) for c in codes)) if codes else "Toutes"])
+    total = sum(widths)
+    w = [max(500, int(v * (total - 1300) / total)) for v in widths]
+    return title, out, w + [total - sum(w)]
+
+
 def context_sections():
     from app.blueprints.context import SCOPE_FIELDS, scope
     from app.models import ContextIssue, InterestedParty, StrategicAxis, ScopeInterface
@@ -212,12 +226,16 @@ def context_sections():
                      ", ".join(i.ref for i in a.issues)])
     issues = [["Réf.", "Type", "Catégorie", "Enjeu", "Effet sur le système de management", "Prise en compte",
                "Orientations / axes", "Risques"]]
-    for i in ContextIssue.query.filter_by(active=True).order_by(ContextIssue.kind, ContextIssue.ref):
+    from app.services import frameworks as fw_svc
+    names = {f.code: f.short_name for f in fw_svc.active()}
+    issue_items = ContextIssue.query.filter_by(active=True).order_by(ContextIssue.kind, ContextIssue.ref).all()
+    party_items = InterestedParty.query.order_by(InterestedParty.ref).all()
+    for i in issue_items:
         issues.append([i.ref, i.kind.label, i.category.label, i.title, i.effect or "", i.response or "",
                        ", ".join(a.ref for a in i.axes), ", ".join(r.ref for r in i.risks)])
     parties = [["Réf.", "Partie intéressée", "Catégorie", "Besoins et attentes", "Retenues", "Réponse du système de management",
                 "Mode de surveillance", "Fréquence", "Exigences"]]
-    for p in InterestedParty.query.order_by(InterestedParty.ref):
+    for p in party_items:
         parties.append([p.ref, p.name, p.category.label, p.expectations or "", "Oui" if p.retained else "Non",
                         p.response or "", p.monitoring or "", p.monitoring_frequency.label if p.monitoring_frequency else "",
                         ", ".join(r.ref for r in p.requirements)])
@@ -226,15 +244,22 @@ def context_sections():
         out.append(("Interfaces et dépendances (4.3 c)", itfs, [800, 3000, 1900, 1000, 3000, 1200, 3670]))
     if len(axes) > 1:
         out.append(("Orientations stratégiques et axes de la politique", axes, [900, 2400, 6000, 1600, 3670]))
-    out += [("Enjeux internes et externes (4.1)", issues, [800, 1200, 1500, 2700, 2800, 2800, 1300, 1470]),
-            ("Parties intéressées (4.2)", parties, [800, 2000, 1400, 2900, 800, 2700, 2300, 1100, 570])]
+    out += [_with_norms("Enjeux internes et externes (4.1)", issues, [800, 1200, 1500, 2700, 2800, 2800, 1300, 1470],
+                        issue_items, fw_svc.codes_map(ContextIssue), names),
+            _with_norms("Parties intéressées (4.2)", parties, [800, 2000, 1400, 2900, 800, 2700, 2300, 1100, 570],
+                        party_items, fw_svc.codes_map(InterestedParty), names)]
     return out
 
 
 def indicator_sections():
     from app.models import Objective, Indicator
     objs = [["Réf.", "Objectif", "Ce qui sera fait", "Ressources", "Responsable", "Échéance", "Évaluation", "Statut"]]
-    for o in Objective.query.order_by(Objective.ref):
+    from app.services import frameworks as fw_svc
+    names = {f.code: f.short_name for f in fw_svc.active()}
+    obj_items = Objective.query.order_by(Objective.ref).all()
+    ind_items = Indicator.query.order_by(Indicator.ref).all()
+    fw_obj = fw_svc.codes_map(Objective)
+    for o in obj_items:
         objs.append([o.ref, o.title, o.actions or "", o.resources or "", o.owner.name if o.owner else "",
                      _d(o.due_date), o.evaluation or "", o.status.label])
     states = {"ok": "Atteint", "alerte": "Alerte", "hors_cible": "Hors cible", None: "Pas de mesure"}
@@ -242,7 +267,7 @@ def indicator_sections():
              "Analysé et évalué par", "Cible", "Dernière valeur", "Période", "État"]]
     gaps = [["Indicateur", "Mesure du", "Valeur", "État", "Analyse et explication de l'écart", "Suite donnée",
              "Analysé par", "Non-conformité"]]
-    for i in Indicator.query.order_by(Indicator.ref):
+    for i in ind_items:
         who = ", ".join(x for x in [i.analyst or "", ", ".join(u.name for u in i.analysts)] if x)
         kpis.append([i.ref, i.name, i.objective.ref if i.objective else "-", i.method or "", i.frequency.label,
                      _d(i.next_due) if i.active else "", i.owner.name if i.owner else "", who,
@@ -253,8 +278,10 @@ def indicator_sections():
                 gaps.append([i.ref, _d(m.period), i.fmt(m.value), states[m.state], m.comment or "À analyser",
                              m.decision.label if m.decision else "", m.analyzed_by.name if m.analyzed_by else "",
                              m.nonconformity.ref if m.nonconformity else ""])
-    out = [("Objectifs de sécurité (6.2)", objs, [1300, 2500, 2600, 1800, 1400, 1150, 2500, 1320]),
-           ("Indicateurs (9.1)", kpis, [800, 2200, 1000, 2400, 1000, 1000, 1200, 1500, 850, 900, 900, 820])]
+    out = [_with_norms("Objectifs (6.2)" if len(names) > 1 else "Objectifs de sécurité (6.2)", objs,
+                       [1300, 2500, 2600, 1800, 1400, 1150, 2500, 1320], obj_items, fw_obj, names),
+           _with_norms("Indicateurs (9.1)", kpis, [800, 2200, 1000, 2400, 1000, 1000, 1200, 1500, 850, 900, 900, 820],
+                       ind_items, fw_svc.codes_map(Indicator), names, inherit=lambda k: fw_obj.get(k.objective_id))]
     if len(gaps) > 1:
         out.append(("Écarts et leur analyse (9.1)", gaps, [900, 1000, 900, 900, 5000, 2400, 1500, 1970]))
     return out

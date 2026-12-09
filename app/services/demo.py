@@ -278,6 +278,7 @@ def _seed(org, log):
     _p1_demo(users, documents, ctrl)
     _documents_demo(users, documents)
     _p2_demo(users, ctrl)
+    _multinorm_demo(users, ctrl)
     _p3_demo(users)
     _links_demo()
     _trust_demo(users)
@@ -609,7 +610,7 @@ def _indicator(spec, users, ctrl, objective, n):
     name, unit, direction, target, alert, freq, method, owner, analyst, cref, values = spec
     ind = Indicator(ref=f"KPI-{n:03d}", name=name, unit=unit, direction=Direction(direction), target=target, alert=alert,
                     frequency=Frequency(freq), method=method, owner_id=users[owner].id, analyst=analyst,
-                    control_id=ctrl[cref].id, objective_id=objective.id if objective else None,
+                    control_id=ctrl[cref].id if cref else None, objective_id=objective.id if objective else None,
                     created_at=datetime.utcnow() - timedelta(days=400))
     ind.analysts = [users[k] for k in C.ANALYST_USERS.get(analyst, []) if k in users]
     db.session.add(ind)
@@ -773,6 +774,58 @@ def _links_demo():
     o = obj(etype, k)
     if o is not None and n in risks:
         risk_links.add(risks[n], etype, o.id)
+    db.session.flush()
+
+
+def _multinorm_demo(users, ctrl):
+    """Contenu ISO 9001 / ISO/IEC 20000-1 et rattachement des éléments de sécurité à l'ISO 27001 (3.26)."""
+    from app.models import Framework, FrameworkLink
+    from app.services import frameworks
+    frameworks.sync_catalogues()
+    fw = {f.code: f.id for f in Framework.query.all()}
+
+    def link(entity, codes):
+        for c in codes:
+            if c in fw:
+                db.session.add(FrameworkLink(entity_type=type(entity).__name__, entity_id=entity.id, framework_id=fw[c]))
+
+    db.session.flush()
+    n = ContextIssue.query.count()
+    for kind, cat, title, desc, effect, resp, codes in C.ISSUES_SMI:
+        n += 1
+        i = ContextIssue(ref=f"ENJ-{n:03d}", kind=IssueKind(kind), category=IssueCategory(cat), title=title,
+                         description=desc, effect=effect, response=resp)
+        db.session.add(i)
+        db.session.flush()
+        link(i, codes)
+    n = InterestedParty.query.count()
+    for name, cat, exp, retained, resp, infl, mon, freq, codes in C.PARTIES_SMI:
+        n += 1
+        p = InterestedParty(ref=f"PI-{n:03d}", name=name, category=PartyCategory(cat), expectations=exp, retained=retained,
+                            response=resp, influence=infl, monitoring=mon, monitoring_frequency=MonitoringFrequency(freq))
+        db.session.add(p)
+        db.session.flush()
+        link(p, codes)
+    y = date.today().year
+    n_obj, k = Objective.query.count(), Indicator.query.count()
+    for title, desc, actions, res, owner, jdue, ev, st, codes, inds in C.OBJECTIVES_SMI:
+        n_obj += 1
+        o = Objective(ref=f"OBJ-{y}-{n_obj:02d}", title=title, description=desc, actions=actions, resources=res,
+                      owner_id=users[owner].id, due_date=_d(jdue), evaluation=ev, status=ObjectiveStatus(st))
+        db.session.add(o)
+        db.session.flush()
+        link(o, codes)
+        for spec in inds:
+            k += 1
+            _indicator(spec, users, ctrl, o, k)
+    for i in ContextIssue.query.filter(ContextIssue.title.in_(C.SECURITY_ONLY_ISSUES)).all():
+        link(i, ["ISO27001"])
+    for p in InterestedParty.query.filter(InterestedParty.name.in_(C.SECURITY_ONLY_PARTIES)).all():
+        link(p, ["ISO27001"])
+    known = {t for t, *_ in C.OBJECTIVES_SMI}
+    for o in Objective.query.all():
+        if o.title not in known:
+            link(o, ["ISO27001"])              # objectifs de sécurité de l'information
     db.session.flush()
 
 

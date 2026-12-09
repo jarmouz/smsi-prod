@@ -3,7 +3,14 @@
 {% block title %}Contexte du système de management - {{ APP_NAME }}{% endblock %}
 {% block heading %}Contexte et périmètre du système de management{% endblock %}
 {% block topactions %}{{ export_menu([('contexte', 'Contexte, parties intéressées et périmètre')]) }}{% endblock %}
+{% macro fw_chips(codes) %}{% if fw_list|length > 1 %}<div class="fw-chips">{% if codes %}{% for c in codes|sort %}<span class="fw-chip">{{ fw_names.get(c, c) }}</span>{% endfor %}{% else %}<span class="fw-chip fw-chip--all">Toutes normes</span>{% endif %}</div>{% endif %}{% endmacro %}
 {% block content %}
+{% if fw_list|length > 1 %}
+<form class="toolbar" method="get" style="margin-bottom:12px;">
+  <select name="norme" onchange="this.form.submit()" aria-label="Filtrer par norme"><option value="">Toutes normes</option>{% for f in fw_list %}<option value="{{ f.code }}" {{ 'selected' if f_norm == f.code }}>{{ f.short_name }}</option>{% endfor %}</select>
+  {% if f_norm %}<span class="muted" style="font-size:12px;">{{ issues|length }}/{{ n_all[0] }} enjeux et {{ parties|length }}/{{ n_all[1] }} parties intéressées concernent la norme (y compris les éléments communs à toutes).</span> <a href="{{ url_for('context.index') }}" class="btn btn--ghost btn--sm">Réinitialiser</a>{% endif %}
+</form>
+{% endif %}
 <div class="panel">
   <div class="panel__head"><h2>Périmètre du système de management (4.3)</h2>{% if scope_date %}<span class="muted" style="font-size:11.5px;">mis à jour le {{ scope_date }}</span>{% endif %}<div class="spacer"></div>
     {% if can_scope %}<a class="btn btn--subtle btn--sm" href="{{ url_for('context.edit_scope') }}">Modifier</a>{% endif %}</div>
@@ -103,7 +110,7 @@
         <tr data-id="{{ i.id }}" style="{{ 'opacity:.5' if not i.active }}">
           <td class="ref">{{ i.ref }}</td>
           <td class="muted">{{ i.kind.label }}<div style="font-size:11px;">{{ i.category.label }}</div></td>
-          <td class="subj">{{ i.title }}{% if i.description %}<div class="muted" style="font-size:11.5px;">{{ i.description|truncate(140) }}</div>{% endif %}</td>
+          <td class="subj">{{ i.title }}{% if i.description %}<div class="muted" style="font-size:11.5px;">{{ i.description|truncate(140) }}</div>{% endif %}{{ fw_chips(fw_issues.get(i.id)) }}</td>
           <td style="font-size:12px;">{{ i.effect or '' }}{% if i.response %}<div class="muted">→ {{ i.response }}</div>{% endif %}</td>
           <td>{% for a in i.axes %}<span class="chip" title="{{ a.kind.label }} : {{ a.title }}">{{ a.ref }}</span> {% else %}<span class="muted">-</span>{% endfor %}</td>
           <td>{% for r in i.risks %}<a class="chip" href="{{ url_for('risks.detail', risk_id=r.id) }}">{{ r.ref }}</a> {% else %}<span class="muted">-</span>{% endfor %}</td>
@@ -127,7 +134,7 @@
       {% for p in parties %}
         <tr data-id="{{ p.id }}">
           <td class="ref">{{ p.ref }}</td>
-          <td class="subj">{{ p.name }}<div class="muted" style="font-size:11px;">{{ p.category.label }} - influence {{ ['', 'faible', 'moyenne', 'forte'][p.influence] }}</div></td>
+          <td class="subj">{{ p.name }}<div class="muted" style="font-size:11px;">{{ p.category.label }} - influence {{ ['', 'faible', 'moyenne', 'forte'][p.influence] }}</div>{{ fw_chips(fw_parties.get(p.id)) }}</td>
           <td style="font-size:12px;">{{ p.expectations or '-' }}</td>
           <td style="font-size:12px;">{% if p.retained %}{{ p.response or '-' }}{% else %}<span class="muted">Non retenues dans le système de management</span>{% endif %}</td>
           <td style="font-size:12px;">{{ p.monitoring or '-' }}{% if p.monitoring_frequency %}<div class="muted" style="font-size:11px;">{{ p.monitoring_frequency.label }}</div>{% endif %}</td>

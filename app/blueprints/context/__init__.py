@@ -36,14 +36,25 @@ def scope():
 def index():
     from app.services import attachments as att_svc
     from app.services.tenancy import current_org_id
+    from app.services import frameworks as fw_svc
+    active = fw_svc.active()
+    f_norm = request.args.get("norme")
+    if f_norm not in {f.code for f in active}:
+        f_norm = None
     issues = ContextIssue.query.order_by(ContextIssue.kind, ContextIssue.ref).all()
     parties = InterestedParty.query.order_by(InterestedParty.ref).all()
+    fw_issues, fw_parties = fw_svc.codes_map(ContextIssue), fw_svc.codes_map(InterestedParty)
+    n_all = (len(issues), len(parties))
+    issues = fw_svc.filter_by_code(issues, f_norm, fw_issues)
+    parties = fw_svc.filter_by_code(parties, f_norm, fw_parties)
     axes = StrategicAxis.query.order_by(StrategicAxis.kind, StrategicAxis.ref).all()
     interfaces = ScopeInterface.query.order_by(ScopeInterface.ref).all()
     charts = sorted(att_svc.get_for(ORG_CHART, current_org_id()), key=lambda a: a.uploaded_at, reverse=True)
     return render_template("context/index.html", scope=scope(), fields=SCOPE_FIELDS, issues=issues,
                            parties=parties, scope_date=settings_svc.get("scope_updated", "", inherit=False),
                            axes=axes, interfaces=interfaces, charts=charts, image_ext=IMAGE_EXT,
+                           fw_list=active, f_norm=f_norm, fw_issues=fw_issues, fw_parties=fw_parties, n_all=n_all,
+                           fw_names={f.code: f.short_name for f in active},
                            can_scope=current_user.role.value == "RSSI" and not current_user.is_readonly)
 
 
@@ -101,6 +112,9 @@ def _issue_form(i):
             i.risks = Risk.query.filter(Risk.id.in_(ids)).all() if ids else []
             ax = request.form.getlist("axes", type=int)
             i.axes = StrategicAxis.query.filter(StrategicAxis.id.in_(ax)).all() if ax else []
+            db.session.flush()
+            from app.services import frameworks as fw_svc
+            fw_svc.links_from_form(i, request.form)
             db.session.commit()
             flash(f"Enjeu {i.ref} enregistré.", "success")
             if request.form.get("then") == "risque":      # « Enregistrer et créer un risque »
@@ -141,6 +155,9 @@ def _party_form(p):
             p.monitoring = (request.form.get("monitoring") or "").strip() or None
             mf = request.form.get("monitoring_frequency") or ""
             p.monitoring_frequency = MonitoringFrequency(mf) if mf in MonitoringFrequency.__members__ else None
+            db.session.flush()
+            from app.services import frameworks as fw_svc
+            fw_svc.links_from_form(p, request.form)
             db.session.commit()
             flash(f"Partie intéressée {p.ref} enregistrée.", "success")
             return redirect(url_for("context.index") + "#parties")

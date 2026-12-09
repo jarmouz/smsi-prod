@@ -37,9 +37,17 @@ def _users():
 @bp.route("/")
 @login_required
 def index():
-    objectives = Objective.query.order_by(Objective.ref).all()
-    orphans = Indicator.query.filter(Indicator.objective_id.is_(None)).order_by(Indicator.ref).all()
-    indicators = Indicator.query.filter_by(active=True).all()
+    active = fw_svc.active()
+    f_norm = request.args.get("norme")
+    if f_norm not in {f.code for f in active}:
+        f_norm = None
+    fw_obj, fw_ind = fw_svc.codes_map(Objective), fw_svc.codes_map(Indicator)
+    inherit = (lambda k: fw_obj.get(k.objective_id, set()))       # indicateur sans norme : celles de l'objectif
+    objectives = fw_svc.filter_by_code(Objective.query.order_by(Objective.ref).all(), f_norm, fw_obj)
+    orphans = fw_svc.filter_by_code(Indicator.query.filter(Indicator.objective_id.is_(None)).order_by(Indicator.ref).all(),
+                                    f_norm, fw_ind)
+    indicators = fw_svc.filter_by_code(Indicator.query.filter_by(active=True).all(), f_norm, fw_ind, inherit)
+    shown = {k.id for k in indicators} | {k.id for k in orphans}
     open_gaps = sorted((m for i in indicators for m in i.open_gaps), key=lambda m: m.period, reverse=True)
     stats = {
         "gaps": len(open_gaps),
@@ -50,7 +58,9 @@ def index():
         "indicators": len(indicators),
     }
     return render_template("objectives/index.html", objectives=objectives, orphans=orphans, stats=stats,
-                           open_gaps=open_gaps)
+                           open_gaps=open_gaps, fw_list=active, f_norm=f_norm, fw_obj=fw_obj, fw_ind=fw_ind,
+                           fw_names={f.code: f.short_name for f in active}, shown=shown,
+                           ind_codes=lambda k: fw_ind.get(k.id) or fw_obj.get(k.objective_id, set()))
 
 
 # --- Objectifs (6.2) -----------------------------------------------------------
@@ -138,6 +148,8 @@ def _indicator_form(i):
             i.objective_id = request.form.get("objective_id", type=int) or None
             i.control_id = request.form.get("control_id", type=int) or None
             i.active = bool(request.form.get("active"))
+            db.session.flush()
+            fw_svc.links_from_form(i, request.form)
             db.session.commit()
             flash(f"Indicateur {i.ref} enregistré.", "success")
             return redirect(url_for("objectives.indicator", ind_id=i.id))

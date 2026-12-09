@@ -710,6 +710,64 @@ ANALYST_USERS = {"Comité sécurité": ["rssi", "dsi", "dg"], "Revue de directio
 # Indicateurs dont la dernière mesure, en écart, attend encore son analyse
 PENDING_GAPS = ["Disponibilité mensuelle de la plateforme"]
 
+# Multi-normes (3.26) : éléments propres à l'ISO 9001 et à l'ISO/IEC 20000-1, visibles dès que ces normes
+# sont activées (Administration > Référentiels). Les éléments de sécurité listés sont rattachés à l'ISO 27001 ;
+# les autres restent communs à toutes les normes.
+ISSUES_SMI = [
+    ("EXTERNE", "CONCURRENCE", "Exigence « zéro erreur de paie » des grands comptes",
+     "Les clients grands comptes mesurent le nombre de bulletins corrigés après émission.",
+     "Risque de pénalités et de perte de clients en cas d'erreurs répétées.",
+     "Objectif qualité de réduction des erreurs ; contrôles avant émission.", ["ISO9001"]),
+    ("INTERNE", "SOCIAL", "Renouvellement de l'équipe de gestionnaires de paie",
+     "Plusieurs départs en un an ; nouveaux gestionnaires en formation.",
+     "Qualité du paramétrage et des réponses aux clients plus variable.",
+     "Parcours de formation et double contrôle pendant six mois.", ["ISO9001"]),
+    ("EXTERNE", "CONCURRENCE", "Accords de niveau de service renforcés dans les nouveaux contrats",
+     "Délais de prise en charge et de résolution plus courts, pénalités associées.",
+     "Organisation du support et de l'astreinte à adapter.",
+     "Catalogue de services et accords de niveau de service revus ; objectif de résolution dans les délais.",
+     ["ISO20000"]),
+    ("INTERNE", "TECHNOLOGIQUE", "Passage du support client sur un portail et un outil de tickets unique",
+     "Fin des demandes par courriel ; suivi de bout en bout.",
+     "Meilleure mesure des délais, mais conduite du changement auprès des clients.",
+     "Plan de déploiement ; indicateurs de service publiés chaque mois.", ["ISO9001", "ISO20000"]),
+]
+PARTIES_SMI = [
+    ("Gestionnaires RH des clients (utilisateurs du support)", "CLIENT",
+     "Réponses rapides et justes ; suivi de leurs demandes ; information sur les incidents.", True,
+     "Portail de support, accords de niveau de service, enquête de satisfaction.", 3,
+     "Enquête de satisfaction après chaque ticket clos ; revue mensuelle des indicateurs de service", "MENSUELLE",
+     ["ISO9001", "ISO20000"]),
+    ("Éditeur de la base de données (support niveau 3)", "FOURNISSEUR",
+     "Remontée des incidents avec les éléments de diagnostic ; respect des conditions de licence.", True,
+     "Contrat de support, procédure d'escalade.", 2,
+     "Revue trimestrielle des escalades et des délais de l'éditeur", "TRIMESTRIELLE", ["ISO20000"]),
+]
+OBJECTIVES_SMI = [
+    ("Réduire les erreurs de paie signalées par les clients", "Décliné de l'enjeu « zéro erreur » des grands comptes.",
+     "Contrôles automatiques avant émission, double contrôle des nouveaux gestionnaires.",
+     "Équipe paie ; outil de contrôle intégré à la plateforme.", "dsi", 180,
+     "Taux mesuré chaque mois et analysé en revue qualité.", "EN_COURS", ["ISO9001"], [
+         ("Bulletins corrigés après émission", "%", "BAISSE", 0.5, 1, "MENSUELLE",
+          "Bulletins réémis / bulletins émis du mois.", "dsi", "Revue de direction", None,
+          [1.4, 1.2, 1.1, 0.9, 0.8, 0.7]),
+     ]),
+    ("Respecter les engagements de service du support", "Décliné des accords de niveau de service des contrats.",
+     "Portail de support, astreinte, base de connaissances.", "Équipe support ; outil de tickets.", "dsi", 240,
+     "Indicateurs de service publiés chaque mois aux clients.", "EN_COURS", ["ISO20000", "ISO9001"], [
+         ("Tickets résolus dans les délais de l'accord de service", "%", "HAUSSE", 95, 90, "MENSUELLE",
+          "Outil de tickets : tickets résolus dans le délai / tickets résolus.", "dsi", "DSI", None,
+          [91, 93, 94, 96, 95, 97]),
+         ("Satisfaction des utilisateurs du support", "%", "HAUSSE", 85, 75, "MENSUELLE",
+          "Enquête après chaque ticket clos (réponses satisfaites / réponses).", "dsi", "DSI", None,
+          [82, 84, 86, 88, 87, 89]),
+     ]),
+]
+# Éléments existants propres à la sécurité de l'information : rattachés à l'ISO 27001
+SECURITY_ONLY_ISSUES = ["Hausse des attaques par rançongiciel visant les éditeurs SaaS",
+                        "Pénurie de compétences en cybersécurité", "Culture sécurité encore inégale selon les équipes"]
+SECURITY_ONLY_PARTIES = ["ANCS (Agence nationale de la cybersécurité)", "Assureur cyber"]
+
 OBJECTIVES = [
     ("Réduire la vulnérabilité à l'hameçonnage", "Décliné de la PSSI (principe de sensibilisation) et de l'enjeu culture sécurité.",
      "Campagnes trimestrielles, formation ciblée des équipes les plus exposées, bouton de signalement.",

@@ -25,6 +25,7 @@
     <div class="field"><label>Risques liés</label>
       <select name="risks" multiple size="6">{% for r in risks %}<option value="{{ r.id }}" {{ 'selected' if i and r in i.risks }}>{{ risk_label(r) }}</option>{% endfor %}</select>
       <div class="muted" style="font-size:11px;margin-top:3px;">Ctrl / Cmd + clic pour une sélection multiple. Un risque nouveau se crée directement depuis l'enjeu : bouton ci-dessous, la fiche du risque est préremplie et reliée à l'enjeu.</div></div>
+    {% with fw_entity=i %}{% include "partials/framework_picker.html" %}{% endwith %}
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="active" {{ 'checked' if not i or i.active }} style="width:auto;"> Enjeu toujours d'actualité</label>
     <div class="meta-inline" style="gap:8px;flex-wrap:wrap;"><button class="btn btn--primary" type="submit">Enregistrer</button>
       <button class="btn btn--subtle" type="submit" name="then" value="risque">Enregistrer et créer un risque lié</button></div>

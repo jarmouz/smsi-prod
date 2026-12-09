@@ -378,6 +378,25 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Multi-normes du contexte et des objectifs, lot E des retours BFI (3.26.0)
+
+- Enjeux, parties intéressées, objectifs et indicateurs se rattachent aux normes actives
+  (ISO 27001, ISO 9001, ISO/IEC 20000-1…) par cases à cocher, comme les risques et les
+  non-conformités. Aucune case cochée : l'élément est commun à toutes les normes. Un
+  indicateur sans norme propre suit celles de son objectif.
+- Page Contexte et page Objectifs et indicateurs : étiquettes des normes et filtre par
+  norme (éléments propres à la norme et éléments communs). Les exports ajoutent une
+  colonne « Normes ».
+- Exigences 4.1, 4.2, 4.3, 6.2 et 9.1 de chaque norme (et du socle commun) : la fiche
+  de l'exigence montre ses preuves dans l'application, filtrées sur la norme (enjeux
+  reliés aux risques, parties intéressées surveillées, périmètre et interfaces,
+  objectifs mesurés, indicateurs à jour et écarts analysés).
+- Démonstration Fictivia : enjeux, parties intéressées, objectifs et indicateurs
+  qualité (9001) et service (20000-1), visibles dès l'activation de ces normes ; les
+  éléments propres à la sécurité sont rattachés à l'ISO 27001.
+- Tout cela ne s'affiche que si plusieurs normes sont actives : une organisation
+  ISO 27001 seule ne voit aucun changement.
+
 ### Import des incidents, lot G des retours BFI (3.25.0)
 
 - Registre des incidents > **Importer** : fichier Excel ou CSV (ou tableau d'un Word / PDF

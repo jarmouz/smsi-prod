@@ -36,6 +36,8 @@
         <div class="ctrl-picker">{% for u in users %}<label><input type="checkbox" name="analysts" value="{{ u.id }}" {{ 'checked' if u.id in sel }}><span>{{ u.name }}</span><span class="muted" style="font-size:11px;">{{ u.role_label }}</span></label>{% endfor %}</div>
       </div>
       <div class="hint">Ex. les membres du comité. Elles reçoivent un e-mail à chaque mesure, et l'écart à analyser apparaît dans leurs tâches. Sans personne désignée : le responsable de l'objectif, à défaut celui de la mesure.</div></div>
+    {% with fw_entity=i %}{% include "partials/framework_picker.html" %}{% endwith %}
+    {% if fw_active()|length > 1 %}<p class="muted" style="font-size:11.5px;margin:-6px 0 0;">Aucune case cochée : l'indicateur suit les normes de son objectif.</p>{% endif %}
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="active" {{ 'checked' if not i or i.active }} style="width:auto;"> Indicateur suivi</label>
     <div><button class="btn btn--primary" type="submit">Enregistrer</button></div>
   </div></div>

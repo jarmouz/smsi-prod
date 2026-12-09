@@ -381,6 +381,44 @@ def links_from_form(entity, form):
         set_links(entity, form.getlist("fw"))
 
 
+def codes_map(model, ids=None):
+    """{id: {codes des normes rattachées}} pour un type d'élément, en une requête.
+    Un id absent (ou un ensemble vide) = l'élément concerne toutes les normes."""
+    q = (db.session.query(FrameworkLink.entity_id, Framework.code)
+         .join(Framework, Framework.id == FrameworkLink.framework_id)
+         .filter(FrameworkLink.entity_type == model.__name__))
+    if ids is not None:
+        ids = list(ids)
+        if not ids:
+            return {}
+        q = q.filter(FrameworkLink.entity_id.in_(ids))
+    out = {}
+    for eid, code in q.all():
+        out.setdefault(eid, set()).add(code)
+    return out
+
+
+def concerns_code(codes, code):
+    """Un élément rattaché à `codes` (vide = toutes) concerne-t-il la norme `code` ? Le socle commun
+    (SMI) concerne tout élément."""
+    return not code or code == "SMI" or not codes or code in codes
+
+
+def filter_by_code(items, code, cmap=None, inherit=None):
+    """Éléments concernant la norme. inherit(item) -> codes hérités quand l'élément n'en a pas
+    (ex. l'indicateur hérite des normes de son objectif)."""
+    if not code:
+        return list(items)
+    out = []
+    for x in items:
+        codes = (cmap or {}).get(x.id, set())
+        if not codes and inherit is not None:
+            codes = inherit(x) or set()
+        if concerns_code(codes, code):
+            out.append(x)
+    return out
+
+
 def delete_links(entity):
     FrameworkLink.query.filter_by(entity_type=_etype(entity), entity_id=entity.id).delete()
 

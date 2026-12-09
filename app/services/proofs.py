@@ -27,6 +27,17 @@ _MAP = {
 }
 
 
+# Exigences communes à toutes les normes (structure harmonisée), quelle que soit la norme (3.26)
+_HLS = {"4.1": ("enjeux",), "4.2": ("parties",), "4.2.1": ("parties",), "4.3": ("perimetre",),
+        "4.3.1": ("perimetre",), "6.2": ("objectifs",), "6.2.1": ("objectifs",), "6.2.2": ("objectifs",),
+        "9.1": ("indicateurs",), "9.1.1": ("indicateurs",)}
+
+
+def _concerning(model, code, inherit=None):
+    from app.services import frameworks as fw_svc
+    return fw_svc.filter_by_code(model.query.all(), code, fw_svc.codes_map(model), inherit)
+
+
 def _risks(code):
     """Risques du registre (hors opportunités) qui concernent la norme : par leur domaine
     ou par un rattachement explicite (3.6)."""
@@ -47,6 +58,50 @@ def _dda(code):
 
 
 def _item(key, code):
+    if key == "enjeux":
+        from app.models import ContextIssue
+        rows = [i for i in _concerning(ContextIssue, code) if i.active]
+        linked = sum(1 for i in rows if i.risks)
+        return {"label": "Enjeux internes et externes", "url": url_for("context.index", norme=None if code == "SMI" else code)
+                + "#enjeux", "info": f"{len(rows)} enjeu(x) d'actualité, {linked} relié(s) à des risques",
+                "warn": not rows}
+    if key == "parties":
+        from app.models import InterestedParty
+        rows = _concerning(InterestedParty, code)
+        kept = [p for p in rows if p.retained]
+        mon = sum(1 for p in kept if p.monitoring)
+        return {"label": "Parties intéressées et leurs exigences",
+                "url": url_for("context.index", norme=None if code == "SMI" else code) + "#parties",
+                "info": f"{len(rows)} partie(s) intéressée(s), {len(kept)} dont les exigences sont retenues, "
+                        f"{mon} avec un mode de surveillance", "warn": not rows}
+    if key == "perimetre":
+        from app.services import settings as settings_svc
+        from app.models import ScopeInterface
+        stmt = settings_svc.get("scope_statement", "", inherit=False)
+        n_itf = ScopeInterface.query.count()
+        return {"label": "Périmètre, interfaces et dépendances", "url": url_for("context.index"),
+                "info": ("énoncé du périmètre rédigé" if stmt else "énoncé du périmètre à rédiger")
+                        + f", {n_itf} interface(s) recensée(s)", "warn": not stmt}
+    if key == "objectifs":
+        from app.models import Objective
+        rows = _concerning(Objective, code)
+        measured = sum(1 for o in rows if o.indicators)
+        late = sum(1 for o in rows if o.is_overdue)
+        return {"label": "Objectifs et leur planification",
+                "url": url_for("objectives.index", norme=None if code == "SMI" else code),
+                "info": f"{len(rows)} objectif(s), {measured} mesuré(s) par un indicateur" + (f", {late} en retard" if late else ""),
+                "warn": not rows or measured < len(rows) or bool(late)}
+    if key == "indicateurs":
+        from app.models import Indicator, Objective
+        from app.services import frameworks as fw_svc
+        fw_obj = fw_svc.codes_map(Objective)
+        rows = [k for k in _concerning(Indicator, code, lambda k: fw_obj.get(k.objective_id)) if k.active]
+        due = sum(1 for k in rows if k.measurement_late)
+        gaps = sum(len(k.open_gaps) for k in rows)
+        return {"label": "Indicateurs de surveillance et de mesure",
+                "url": url_for("objectives.index", norme=None if code == "SMI" else code),
+                "info": f"{len(rows)} indicateur(s) suivi(s), {due} mesure(s) en retard, {gaps} écart(s) à analyser",
+                "warn": not rows or bool(due or gaps)}
     if key == "criteres":
         return {"label": "Critères de risque (acceptation, échelles)", "url": url_for("admin.risk_criteria_page"),
                 "info": "vraisemblance, impact et seuil d'acceptation de l'organisation"}
@@ -132,7 +187,7 @@ def for_control(c):
     """Modules de preuve d'une exigence propre (liste vide pour toute autre exigence ou mesure)."""
     if not c.is_clause or c.framework is None:
         return []
-    keys = _MAP.get((c.framework.code, c.ref), ())
+    keys = _MAP.get((c.framework.code, c.ref), ()) or _HLS.get(c.ref, ())
     out = []
     for k in keys:
         try:

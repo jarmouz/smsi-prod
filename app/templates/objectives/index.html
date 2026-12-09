@@ -5,11 +5,12 @@
 {% block topactions %}{{ export_menu([('indicateurs', 'Objectifs et indicateurs')]) }}
 {% if current_user.can_edit %}<a href="{{ url_for('objectives.create_indicator') }}" class="btn btn--subtle btn--sm">+ Indicateur</a> <a href="{{ url_for('objectives.create') }}" class="btn btn--primary btn--sm">+ Objectif</a>{% endif %}{% endblock %}
 
+{% macro fw_chips(codes, inherited=False) %}{% if fw_list|length > 1 %}<div class="fw-chips">{% if codes %}{% for c in codes|sort %}<span class="fw-chip">{{ fw_names.get(c, c) }}</span>{% endfor %}{% else %}<span class="fw-chip fw-chip--all">Toutes normes</span>{% endif %}</div>{% endif %}{% endmacro %}
 {% macro indicator_rows(items) %}
-  {% for i in items %}
+  {% for i in items if i.id in shown or not f_norm %}
   <tr class="row-link" onclick="window.location='{{ url_for('objectives.indicator', ind_id=i.id) }}'" style="{{ 'opacity:.5' if not i.active }}">
     <td class="ref">{{ i.ref }}</td>
-    <td class="subj">{{ i.name }}<div class="muted" style="font-size:11px;">{{ i.frequency.label }}{{ ' - ' + i.owner.name if i.owner }} - {% if i.measurement_late %}<span class="due-cell">mesure attendue depuis le {{ i.next_due|d }}</span>{% elif i.measurement_due %}<span class="due-cell">mesure attendue aujourd'hui</span>{% elif i.active %}prochaine mesure le {{ i.next_due|d }}{% endif %}{% if i.open_gaps %} - <span class="due-cell">{{ i.open_gaps|length }} écart(s) à analyser</span>{% endif %}</div></td>
+    <td class="subj">{{ i.name }}<div class="muted" style="font-size:11px;">{{ i.frequency.label }}{{ ' - ' + i.owner.name if i.owner }} - {% if i.measurement_late %}<span class="due-cell">mesure attendue depuis le {{ i.next_due|d }}</span>{% elif i.measurement_due %}<span class="due-cell">mesure attendue aujourd'hui</span>{% elif i.active %}prochaine mesure le {{ i.next_due|d }}{% endif %}{% if i.open_gaps %} - <span class="due-cell">{{ i.open_gaps|length }} écart(s) à analyser</span>{% endif %}</div>{% if fw_ind.get(i.id) %}{{ fw_chips(fw_ind.get(i.id)) }}{% endif %}</td>
     <td style="width:130px;">{% if i.measurements %}{{ kpi_svg(i, 120, 34) }}{% endif %}</td>
     <td class="mono" style="text-align:right;">{{ i.fmt(i.last.value) if i.last else '-' }}</td>
     <td class="muted mono" style="text-align:right;">{{ '≥' if i.direction.value == 'HAUSSE' else '≤' }} {{ i.fmt(i.target) }}</td>
@@ -19,6 +20,12 @@
 {% endmacro %}
 
 {% block content %}
+{% if fw_list|length > 1 %}
+<form class="toolbar" method="get" style="margin-bottom:12px;">
+  <select name="norme" onchange="this.form.submit()" aria-label="Filtrer par norme"><option value="">Toutes normes</option>{% for f in fw_list %}<option value="{{ f.code }}" {{ 'selected' if f_norm == f.code }}>{{ f.short_name }}</option>{% endfor %}</select>
+  {% if f_norm %}<span class="muted" style="font-size:12px;">Objectifs et indicateurs de la norme, y compris ceux communs à toutes.</span> <a href="{{ url_for('objectives.index') }}" class="btn btn--ghost btn--sm">Réinitialiser</a>{% endif %}
+</form>
+{% endif %}
 <div class="kpis" style="grid-template-columns:repeat(5,1fr);margin-bottom:16px;">
   <div class="kpi kpi--total"><div class="kpi__label">Objectifs</div><div class="kpi__value">{{ stats.objectives }}</div><div class="kpi__sub">{{ stats.reached }} atteint(s)</div></div>
   <div class="kpi kpi--sla"><div class="kpi__label">Indicateurs suivis</div><div class="kpi__value">{{ stats.indicators }}</div></div>
@@ -44,7 +51,7 @@
 
 {% for o in objectives %}
 <div class="panel" style="margin-bottom:14px;">
-  <div class="panel__head"><span class="ref">{{ o.ref }}</span><h2>{{ o.title }}</h2><span class="muted" style="font-size:11.5px;">{{ o.status.label }}{{ ' - échéance ' ~ (o.due_date|d) if o.due_date }}{{ ' - ' + o.owner.name if o.owner }}</span>
+  <div class="panel__head"><span class="ref">{{ o.ref }}</span><h2>{{ o.title }}</h2><span class="muted" style="font-size:11.5px;">{{ o.status.label }}{{ ' - échéance ' ~ (o.due_date|d) if o.due_date }}{{ ' - ' + o.owner.name if o.owner }}</span>{{ fw_chips(fw_obj.get(o.id)) }}
     {% if o.is_overdue %}<span class="appl appl--out">Échéance dépassée</span>{% endif %}<div class="spacer"></div>
     {% if current_user.can_edit %}<a class="btn btn--ghost btn--sm" href="{{ url_for('objectives.create_indicator', objectif=o.id) }}">+ Indicateur</a><a class="btn btn--ghost btn--sm" href="{{ url_for('objectives.edit', obj_id=o.id) }}">Modifier</a>{% endif %}</div>
   {% if o.description or o.actions %}<div class="panel__body" style="padding-bottom:4px;font-size:12.5px;">
