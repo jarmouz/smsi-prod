@@ -198,21 +198,37 @@ def _d(v):
 
 def context_sections():
     from app.blueprints.context import SCOPE_FIELDS, scope
-    from app.models import ContextIssue, InterestedParty
+    from app.models import ContextIssue, InterestedParty, StrategicAxis, ScopeInterface
     sc = scope()
-    scope_rows = [["Élément", "Description"]] + [[label, sc[k] or "-"] for k, label in SCOPE_FIELDS]
-    issues = [["Réf.", "Type", "Catégorie", "Enjeu", "Effet sur le système de management", "Prise en compte", "Risques"]]
+    scope_rows = [["Élément", "Description"]] + [[label, sc[k] or "-"] for k, label in SCOPE_FIELDS
+                                                 if k != "scope_interfaces" or sc[k]]
+    itfs = [["Réf.", "Interface identifiée", "Relation", "Nature", "Type d'échange", "Criticité SMI", "Dépendance et maîtrise"]]
+    for it in ScopeInterface.query.order_by(ScopeInterface.ref):
+        itfs.append([it.ref, it.name + (f" ({it.supplier.name})" if it.supplier else ""), it.relation.label,
+                     it.nature.label, it.exchange or "", it.criticality.label, it.notes or ""])
+    axes = [["Réf.", "Type", "Intitulé", "Document", "Enjeux rattachés"]]
+    for a in StrategicAxis.query.filter_by(active=True).order_by(StrategicAxis.kind, StrategicAxis.ref):
+        axes.append([a.ref, a.kind.label, a.title, a.document.ref if a.document else "",
+                     ", ".join(i.ref for i in a.issues)])
+    issues = [["Réf.", "Type", "Catégorie", "Enjeu", "Effet sur le système de management", "Prise en compte",
+               "Orientations / axes", "Risques"]]
     for i in ContextIssue.query.filter_by(active=True).order_by(ContextIssue.kind, ContextIssue.ref):
         issues.append([i.ref, i.kind.label, i.category.label, i.title, i.effect or "", i.response or "",
-                       ", ".join(r.ref for r in i.risks)])
+                       ", ".join(a.ref for a in i.axes), ", ".join(r.ref for r in i.risks)])
     parties = [["Réf.", "Partie intéressée", "Catégorie", "Besoins et attentes", "Retenues", "Réponse du système de management",
-                "Exigences"]]
+                "Mode de surveillance", "Fréquence", "Exigences"]]
     for p in InterestedParty.query.order_by(InterestedParty.ref):
         parties.append([p.ref, p.name, p.category.label, p.expectations or "", "Oui" if p.retained else "Non",
-                        p.response or "", ", ".join(r.ref for r in p.requirements)])
-    return [("Périmètre (4.3)", scope_rows, [3600, 10970]),
-            ("Enjeux internes et externes (4.1)", issues, [900, 1300, 1700, 2900, 3100, 3300, 1370]),
-            ("Parties intéressées (4.2)", parties, [900, 2300, 1600, 3600, 900, 3600, 1670])]
+                        p.response or "", p.monitoring or "", p.monitoring_frequency.label if p.monitoring_frequency else "",
+                        ", ".join(r.ref for r in p.requirements)])
+    out = [("Périmètre (4.3)", scope_rows, [3600, 10970])]
+    if len(itfs) > 1:
+        out.append(("Interfaces et dépendances (4.3 c)", itfs, [800, 3000, 1900, 1000, 3000, 1200, 3670]))
+    if len(axes) > 1:
+        out.append(("Orientations stratégiques et axes de la politique", axes, [900, 2400, 6000, 1600, 3670]))
+    out += [("Enjeux internes et externes (4.1)", issues, [800, 1200, 1500, 2700, 2800, 2800, 1300, 1470]),
+            ("Parties intéressées (4.2)", parties, [800, 2000, 1400, 2900, 800, 2700, 2300, 1100, 570])]
+    return out
 
 
 def indicator_sections():

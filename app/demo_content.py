@@ -481,9 +481,8 @@ SCOPE_TEXT = {
                       "postes de travail, outils internes (SSO, messagerie, forge de code, SIEM).",
     "scope_excluded": "Activité de conseil RH (filiale Fictivia Conseil) : entité juridique distincte, sans accès à la "
                       "plateforme ni aux données des clients.\nMesures A.7.6 et A.8.30 exclues (voir la DdA).",
-    "scope_interfaces": "Fournisseur IaaS (infrastructure physique et virtualisation, couvert par sa certification "
-                        "ISO/IEC 27001) ; SOC externalisé (détection) ; prestataire d'impression des bulletins ; "
-                        "clients (paramétrage de leur espace et gestion de leurs utilisateurs).",
+    "scope_interfaces": "Les flux techniques détaillés de chaque interface figurent dans le dossier d'architecture "
+                        "de la plateforme (DOC-001, annexe B).",
 }
 
 # (type, catégorie, intitulé, description, effet, prise en compte, n° des risques liés)
@@ -524,6 +523,69 @@ ISSUES = [
      "Bonne maturité en infrastructure, plus faible côté commercial et support.",
      "Vulnérabilité à l'hameçonnage et aux erreurs de manipulation.",
      "Programme de sensibilisation ciblé ; objectif OBJ-01.", [3]),
+]
+
+# Orientations stratégiques et axes de la politique (3.22) : (type, intitulé, description, document, n° des enjeux)
+AXES = [
+    ("ORIENTATION", "Devenir l'éditeur de paie de référence des entreprises de plus de 500 salariés",
+     "Plan stratégique 2025-2027 : conquête des grands comptes en Tunisie et au Maghreb.", None, [3, 4]),
+    ("ORIENTATION", "Ouvrir la plateforme aux clients européens",
+     "Commercialisation en France et en Belgique à partir de l'an prochain.", None, [2, 3]),
+    ("ORIENTATION", "Industrialiser le développement et l'exploitation",
+     "Automatisation des déploiements, observabilité, refonte du module historique de calcul.", None, [7, 6]),
+    ("ORIENTATION", "Attirer et fidéliser les talents", "Marque employeur, parcours de compétences, travail hybride.",
+     None, [5, 8]),
+    ("POLITIQUE", "Protéger la confidentialité des données de paie confiées par nos clients",
+     "Engagement 1 de la PSSI.", "DOC-002", [1, 2, 8]),
+    ("POLITIQUE", "Garantir la disponibilité du service conformément aux engagements contractuels",
+     "Engagement 2 de la PSSI : 99,9 % de disponibilité mensuelle.", "DOC-002", [1, 4]),
+    ("POLITIQUE", "Satisfaire les exigences légales, réglementaires et contractuelles",
+     "Engagement 3 de la PSSI.", "DOC-002", [2, 3]),
+    ("POLITIQUE", "Développer la culture de sécurité de chaque collaborateur",
+     "Engagement 4 de la PSSI.", "DOC-002", [5, 6, 9]),
+    ("POLITIQUE", "Améliorer en continu le système de management", "Engagement 5 de la PSSI.", "DOC-002", [7]),
+]
+
+# Interfaces et dépendances du périmètre (3.22) :
+# (interface, relation, nature, type d'échange, criticité, dépendance et maîtrise, n° partie intéressée, fournisseur)
+INTERFACES = [
+    ("Hébergeur IaaS de la production", "FOURNISSEUR", "EXTERNE",
+     "Hébergement, sauvegardes, réseau ; données de paie chiffrées", "CRITIQUE",
+     "Contrat avec clauses de sécurité et accord de traitement ; certification ISO/IEC 27001 vérifiée chaque année ; "
+     "matrice de responsabilité partagée.", 5, "Nuvola IaaS (fictif)"),
+    ("Fournisseur d'authentification unique (SSO, MFA)", "FOURNISSEUR", "EXTERNE",
+     "Annuaire et jetons d'authentification des collaborateurs et des clients", "CRITIQUE",
+     "Accès d'urgence documenté ; revue des journaux d'administration chaque mois.", None, "IdentiKey SSO (fictif)"),
+    ("SOC externalisé", "SOUS_TRAITANT", "EXTERNE",
+     "Journaux de sécurité (SIEM), alertes et rapports d'incident", "ELEVEE",
+     "Accord de service : prise en charge sous 30 min (24/7) ; comité mensuel.", None, "Vigil SOC (fictif)"),
+    ("Prestataire d'impression et de mise sous pli des bulletins", "SOUS_TRAITANT", "EXTERNE",
+     "Fichiers de bulletins de paie (SFTP chiffré)", "ELEVEE",
+     "Audit sur site annuel ; destruction certifiée des rebuts.", None, "PrintPaie Services (fictif)"),
+    ("Clients : administrateurs de leur espace", "CLIENT", "EXTERNE",
+     "Paramétrage, imports de données salariales (API et fichiers), gestion de leurs utilisateurs", "CRITIQUE",
+     "Responsabilités du client décrites dans les conditions de service ; MFA imposée aux administrateurs.", 1, None),
+    ("ANCS / tunCERT", "AUTORITE", "EXTERNE", "Signalement des incidents, rapport d'audit réglementaire", "MOYENNE",
+     "Contacts formalisés dans la procédure de gestion des incidents.", 4, None),
+    ("Fictivia Conseil (filiale hors périmètre)", "GROUPE", "INTERNE",
+     "Locaux partagés (siège) ; aucun accès à la plateforme ni aux données des clients", "FAIBLE",
+     "Réseaux séparés ; badges distincts ; charte commune.", None, None),
+    ("Opérateur télécom (liens du siège et de Sfax)", "FOURNISSEUR", "EXTERNE", "Connectivité internet et VPN inter-sites",
+     "MOYENNE", "Double adduction au siège ; 4G de secours à Sfax.", None, "TunNet Télécom (fictif)"),
+]
+
+# Surveillance des parties intéressées (3.22), dans l'ordre de PARTIES : (mode de surveillance, fréquence)
+PARTY_MONITORING = [
+    ("Enquête de satisfaction, comités de service trimestriels, suivi des engagements de disponibilité", "TRIMESTRIELLE"),
+    ("Analyse des demandes d'exercice des droits et des réclamations", "EVENEMENT"),
+    ("Veille réglementaire de la DPO ; échanges lors des déclarations", "SEMESTRIELLE"),
+    ("Veille des publications ; préparation de l'audit réglementaire", "ANNUELLE"),
+    ("Revue du contrat et des rapports de certification ; tableau de bord de disponibilité", "ANNUELLE"),
+    ("Baromètre interne, entretiens annuels, remontées des représentants du personnel", "ANNUELLE"),
+    ("Revue de direction ; tableau de bord du système de management", "SEMESTRIELLE"),
+    ("Questionnaire de renouvellement du contrat d'assurance", "ANNUELLE"),
+    ("Rapports d'audit et plan d'actions associé", "ANNUELLE"),
+    ("", ""),
 ]
 
 # (nom, catégorie, attentes, retenue, réponse, influence)

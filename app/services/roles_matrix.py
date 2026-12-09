@@ -45,8 +45,9 @@ MATRIX = [
         ("Gérer son compte : mot de passe, double authentification", _ALL),
     ]),
     ("Contexte et planification (art. 4 et 6)", [
-        ("Modifier le périmètre du système de management", _RSSI),
-        ("Créer et modifier les enjeux et les parties intéressées", _EDIT),
+        ("Modifier le périmètre : énoncé, interfaces et dépendances, organigramme", _RSSI),
+        ("Gérer les orientations stratégiques et les axes de la politique", _RSSI),
+        ("Créer et modifier les enjeux (et leurs risques) et les parties intéressées", _EDIT),
         ("Créer et modifier les objectifs, les indicateurs, saisir les mesures", _EDIT),
         ("Créer et modifier les exigences légales et contractuelles", _EDIT),
     ]),

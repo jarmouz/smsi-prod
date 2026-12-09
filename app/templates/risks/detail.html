@@ -64,7 +64,7 @@
         {% endfor %}
         {% else %}{% if not (_ctx[0] or _ctx[1]) %}<p class="muted" style="font-size:12.5px;margin:0 0 8px;">Aucun lien : rattachez les incidents survenus, les fournisseurs, les activités de la BIA, les systèmes d'IA, les traitements de données... concernés par ce risque.</p>{% endif %}{% endfor %}
         {% if _ctx[0] %}<div class="section-title" style="margin:4px 0 2px;">Enjeux du contexte (4.1)</div>
-        {% for i in _ctx[0] %}<div style="font-size:12.5px;padding:3px 0;"><a href="{{ url_for('context.index') }}#i{{ i.id }}" class="ref">{{ i.ref }}</a> {{ i.title }}</div>{% endfor %}{% endif %}
+        {% for i in _ctx[0] %}<div style="font-size:12.5px;padding:3px 0;"><a href="{{ url_for('context.edit_issue', issue_id=i.id) if current_user.can_edit else url_for('context.index') ~ '#enjeux' }}" class="ref">{{ i.ref }}</a> {{ i.title }}</div>{% endfor %}{% endif %}
         {% if _ctx[1] %}<div class="section-title" style="margin:4px 0 2px;">Processus (4.4)</div>
         {% for p in _ctx[1] %}<div style="font-size:12.5px;padding:3px 0;"><a href="{{ url_for('quality.process_detail', pid=p.id) }}" class="ref">{{ p.ref }}</a> {{ p.name }}</div>{% endfor %}{% endif %}
         {% if current_user.can_edit and link_candidates %}

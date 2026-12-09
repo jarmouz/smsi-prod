@@ -14,11 +14,20 @@
     <div class="field"><label>Description</label><textarea name="description" rows="2">{{ i.description if i else '' }}</textarea></div>
     <div class="field"><label>Effet sur la capacité du système de management à atteindre ses résultats</label><textarea name="effect" rows="2">{{ i.effect if i else '' }}</textarea></div>
     <div class="field"><label>Prise en compte (risques, objectifs, mesures)</label><textarea name="response" rows="2">{{ i.response if i else '' }}</textarea></div>
+    <div class="field"><label>Orientations stratégiques et axes de la politique concernés</label>
+      {% if axes %}
+      <div class="axis-picks">{% for kind in AxisKind %}{% set rows = axes|selectattr('kind', 'equalto', kind)|list %}{% if rows %}
+        <div><div class="section-title" style="margin:2px 0 4px;">{{ 'Orientations stratégiques' if kind.value == 'ORIENTATION' else 'Axes de la politique' }}</div>
+        {% for a in rows %}<label class="axis-pick" style="{{ 'opacity:.6' if not a.active }}"><input type="checkbox" name="axes" value="{{ a.id }}" {{ 'checked' if i and a in i.axes }}> <span class="ref">{{ a.ref }}</span> {{ a.title }}</label>{% endfor %}</div>
+      {% endif %}{% endfor %}</div>
+      {% else %}<p class="muted" style="font-size:12px;margin:0;">Aucune orientation ni axe défini.{% if current_user.role.value == 'RSSI' %} <a href="{{ url_for('context.create_axis') }}">Les saisir</a> (Contexte &gt; Orientations stratégiques et axes de la politique).{% else %} Le RSSI les saisit dans la page Contexte.{% endif %}</p>{% endif %}
+    </div>
     <div class="field"><label>Risques liés</label>
       <select name="risks" multiple size="6">{% for r in risks %}<option value="{{ r.id }}" {{ 'selected' if i and r in i.risks }}>{{ risk_label(r) }}</option>{% endfor %}</select>
-      <div class="muted" style="font-size:11px;margin-top:3px;">Ctrl / Cmd + clic pour une sélection multiple.</div></div>
+      <div class="muted" style="font-size:11px;margin-top:3px;">Ctrl / Cmd + clic pour une sélection multiple. Un risque nouveau se crée directement depuis l'enjeu : bouton ci-dessous, la fiche du risque est préremplie et reliée à l'enjeu.</div></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="active" {{ 'checked' if not i or i.active }} style="width:auto;"> Enjeu toujours d'actualité</label>
-    <div><button class="btn btn--primary" type="submit">Enregistrer</button></div>
+    <div class="meta-inline" style="gap:8px;flex-wrap:wrap;"><button class="btn btn--primary" type="submit">Enregistrer</button>
+      <button class="btn btn--subtle" type="submit" name="then" value="risque">Enregistrer et créer un risque lié</button></div>
   </div></div>
 </form>
 {% endblock %}

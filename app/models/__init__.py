@@ -6,6 +6,7 @@ from app.models.enums import (
     IssueKind, IssueCategory, PartyCategory, ObjectiveStatus, Frequency, Direction, NcSource, NcSeverity,
     NcStatus, SupplierCategory, Criticality, DataAccess, AssessmentResult, SupplierStatus, RequirementType,
     ComplianceStatus, CompetenceType, TestType, TestResult, ChangeKind, ChangeRisk, ChangeStatus, DigestFrequency,
+    MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
 )
 from app.models.organization import Organization, TenantMixin
 from app.models.user import User
@@ -24,7 +25,7 @@ from app.models.asset import Asset, Incident, AwarenessAction
 from app.models.activity import ActivityLog
 from app.models.governance import (
     ContextIssue, InterestedParty, Objective, Indicator, Measurement, NonConformity, Supplier, Requirement,
-    issue_risks, requirement_controls,
+    issue_risks, requirement_controls, StrategicAxis, ScopeInterface, issue_axes,
 )
 from app.models.privacy import ProcessingActivity, SubjectRequest, processing_assets, processing_suppliers
 from app.models.ai_system import AiSystem, AiImpactAssessment, ai_system_assets
@@ -48,7 +49,8 @@ __all__ = [
     "AssetCategory", "Classification", "AssetStatus", "IncidentCategory",
     "IncidentSeverity", "IncidentStatus", "AwarenessType", "AwarenessStatus",
     "ContextIssue", "InterestedParty", "Objective", "Indicator", "Measurement", "NonConformity", "Supplier",
-    "Requirement", "issue_risks", "requirement_controls",
+    "Requirement", "issue_risks", "requirement_controls", "StrategicAxis", "ScopeInterface", "issue_axes",
+    "MonitoringFrequency", "AxisKind", "InterfaceRelation", "InterfaceNature", "InterfaceCriticality",
     "IssueKind", "IssueCategory", "PartyCategory", "ObjectiveStatus", "Frequency", "Direction", "NcSource",
     "NcSeverity", "NcStatus", "SupplierCategory", "Criticality", "DataAccess", "AssessmentResult",
     "SupplierStatus", "RequirementType", "ComplianceStatus",

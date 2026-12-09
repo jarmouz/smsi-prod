@@ -31,6 +31,8 @@ def _back(entity_type, entity_id):
 @bp.route("/<entity_type>/<int:entity_id>", methods=["POST"])
 @editor_required
 def upload(entity_type, entity_id):
+    if entity_type in svc.RESERVED:
+        abort(403)
     att, msg = svc.save_upload(request.files.get("file"), entity_type, entity_id, current_user)
     flash(msg, "success" if att else "danger")
     return redirect(request.form.get("next") or _back(entity_type, entity_id))
@@ -53,6 +55,8 @@ def download(att_id):
 @editor_required
 def delete(att_id):
     att = db.session.get(Attachment, att_id) or abort(404)
+    if att.entity_type in svc.RESERVED:
+        abort(403)
     back = _back(att.entity_type, att.entity_id)
     svc.delete_attachment(att)
     flash("Pièce jointe supprimée.", "success")

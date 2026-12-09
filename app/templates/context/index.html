@@ -6,13 +6,89 @@
 {% block content %}
 <div class="panel">
   <div class="panel__head"><h2>Périmètre du système de management (4.3)</h2>{% if scope_date %}<span class="muted" style="font-size:11.5px;">mis à jour le {{ scope_date }}</span>{% endif %}<div class="spacer"></div>
-    {% if current_user.role.value == 'RSSI' and not current_user.is_readonly %}<a class="btn btn--subtle btn--sm" href="{{ url_for('context.edit_scope') }}">Modifier</a>{% endif %}</div>
+    {% if can_scope %}<a class="btn btn--subtle btn--sm" href="{{ url_for('context.edit_scope') }}">Modifier</a>{% endif %}</div>
   <div class="panel__body">
     {% if scope.scope_statement %}
     <div class="meta-list">
-      {% for k, label in fields %}<div><span>{{ label }}</span><b style="white-space:pre-wrap;">{{ scope[k] or '-' }}</b></div>{% endfor %}
+      {% for k, label in fields if k != 'scope_interfaces' or scope[k] %}<div><span>{{ label }}</span><b style="white-space:pre-wrap;">{{ scope[k] or '-' }}</b></div>{% endfor %}
     </div>
     {% else %}<div class="empty" style="padding:18px;"><h3>Périmètre non défini</h3><p>Le périmètre du système de management doit être documenté (exigence 4.3).</p></div>{% endif %}
+  </div>
+</div>
+
+<div class="panel" id="interfaces" style="margin-top:16px;">
+  <div class="panel__head"><h2>Interfaces et dépendances (4.3 c)</h2><span class="rail__badge">{{ interfaces|length }}</span><div class="spacer"></div>
+    {% if can_scope %}<a class="btn btn--primary btn--sm" href="{{ url_for('context.create_interface') }}">+ Interface</a>{% endif %}</div>
+  <div class="panel__body--flush"><div class="table-wrap">
+    <table class="grid" data-search>
+      <thead><tr><th style="width:70px;">Réf.</th><th>Interface identifiée</th><th style="width:150px;">Relation</th><th style="width:80px;">Nature</th><th>Type d'échange</th><th style="width:100px;">Criticité SMI</th>{% if can_scope %}<th style="width:80px;"></th>{% endif %}</tr></thead>
+      <tbody>
+      {% for it in interfaces %}
+        <tr data-id="{{ it.id }}">
+          <td class="ref">{{ it.ref }}</td>
+          <td class="subj">{{ it.name }}{% if it.party or it.supplier %}<div style="font-size:11px;">{% if it.party %}<span class="muted">Partie intéressée</span> {{ it.party.ref }} {% endif %}{% if it.supplier %}<a href="{{ url_for('suppliers.detail', sup_id=it.supplier.id) }}">{{ it.supplier.name }}</a>{% endif %}</div>{% endif %}{% if it.notes %}<div class="muted" style="font-size:11.5px;">{{ it.notes|truncate(140) }}</div>{% endif %}</td>
+          <td style="font-size:12px;">{{ it.relation.label }}</td>
+          <td style="font-size:12px;">{{ it.nature.label }}</td>
+          <td style="font-size:12px;">{{ it.exchange or '-' }}</td>
+          <td><span class="crit crit--{{ it.criticality.value|lower }}">{{ it.criticality.label }}</span></td>
+          {% if can_scope %}<td><a class="btn btn--ghost btn--sm" href="{{ url_for('context.edit_interface', itf_id=it.id) }}">Modifier</a></td>{% endif %}
+        </tr>
+      {% else %}
+        <tr><td colspan="7"><div class="empty" style="padding:24px;"><h3>Aucune interface</h3><p>Recensez les activités réalisées par d'autres organismes ou entités, ce qui est échangé avec eux et leur criticité pour le système de management.</p></div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div></div>
+</div>
+
+<div class="panel" id="organigramme" style="margin-top:16px;">
+  <div class="panel__head"><h2>Organigramme</h2>{% if charts %}<span class="muted" style="font-size:11.5px;">version du {{ charts[0].uploaded_at|d }}</span>{% endif %}<div class="spacer"></div>
+    {% if charts %}<a class="btn btn--subtle btn--sm" href="{{ url_for('attachments.download', att_id=charts[0].id) }}">Télécharger</a>{% endif %}</div>
+  <div class="panel__body stack">
+    {% if charts %}{% set c = charts[0] %}
+      {% if c.ext in image_ext %}
+      <a href="{{ url_for('context.chart_preview', att_id=c.id) }}" target="_blank" rel="noopener" class="org-chart" title="Ouvrir en grand"><img src="{{ url_for('context.chart_preview', att_id=c.id) }}" alt="Organigramme de l'organisme ({{ c.filename }})"></a>
+      {% elif c.ext == 'pdf' %}
+      <iframe class="org-chart org-chart--pdf" src="{{ url_for('context.chart_preview', att_id=c.id) }}" title="Organigramme de l'organisme ({{ c.filename }})"></iframe>
+      <div><a href="{{ url_for('context.chart_preview', att_id=c.id) }}" target="_blank" rel="noopener" style="font-size:12.5px;">Ouvrir le PDF dans un nouvel onglet</a></div>
+      {% else %}
+      <p style="font-size:12.5px;margin:0;"><span class="filetag filetag--{{ c.ext }}">{{ c.ext }}</span> <a href="{{ url_for('attachments.download', att_id=c.id) }}">{{ c.filename }}</a> <span class="muted">({{ c.size_human }}) : format non affichable dans la page, à télécharger. Déposez une image ou un PDF pour le consulter directement.</span></p>
+      {% endif %}
+      {% if charts|length > 1 %}
+      <details><summary class="muted" style="font-size:12px;cursor:pointer;">Versions précédentes ({{ charts|length - 1 }})</summary>
+        <ul style="font-size:12.5px;margin:6px 0 0;padding-left:18px;">{% for a in charts[1:] %}<li><a href="{{ url_for('attachments.download', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">- {{ a.uploaded_at|d }}{{ ' - ' + a.uploaded_by.name if a.uploaded_by }}</span>
+          {% if can_scope %}<form method="post" action="{{ url_for('context.delete_chart', att_id=a.id) }}" style="display:inline;" onsubmit="return confirm('Supprimer cette version ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer</button></form>{% endif %}</li>{% endfor %}</ul>
+      </details>{% endif %}
+    {% else %}<div class="empty" style="padding:18px;"><h3>Aucun organigramme</h3><p>Déposez l'organigramme de l'organisme (image, PDF, Visio ou PowerPoint) pour le consulter ici.</p></div>{% endif %}
+    {% if can_scope %}
+    <form method="post" action="{{ url_for('context.upload_chart') }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="file" name="file" required accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.vsdx,.pptx,.ppt,.docx,.xlsx" aria-label="Fichier de l'organigramme" style="flex:1 1 200px;min-width:0;font-size:12.5px;">
+      <button class="btn btn--subtle btn--sm" type="submit">{{ 'Remplacer' if charts else 'Déposer' }} l'organigramme</button>
+      {% if charts %}<span class="muted" style="font-size:11.5px;">L'ancienne version est conservée.</span>{% endif %}
+    </form>{% endif %}
+  </div>
+</div>
+
+<div class="panel" id="orientations" style="margin-top:16px;">
+  <div class="panel__head"><h2>Orientations stratégiques et axes de la politique</h2><span class="rail__badge">{{ axes|length }}</span></div>
+  <div class="panel__body">
+    <div class="axis-cols">
+      {% for kind in ['ORIENTATION', 'POLITIQUE'] %}
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;"><b style="font-family:var(--font-display);font-size:13px;">{{ 'Orientations stratégiques' if kind == 'ORIENTATION' else 'Axes de la politique du système de management' }}</b><div class="spacer" style="flex:1;"></div>
+          {% if can_scope %}<a class="btn btn--subtle btn--sm" href="{{ url_for('context.create_axis', type=kind) }}">+ Ajouter</a>{% endif %}</div>
+        {% for a in axes if a.kind.value == kind %}
+        <div class="axis-row" style="{{ 'opacity:.5' if not a.active }}">
+          <span class="ref">{{ a.ref }}</span>
+          <span style="flex:1;min-width:0;">{{ a.title }}{% if a.document %} <a href="{{ url_for('documents.detail', doc_id=a.document.id) }}" class="muted" style="font-size:11px;">{{ a.document.ref }}</a>{% endif %}
+            <span class="muted" style="font-size:11px;"> - {{ a.issues|length }} enjeu(x)</span></span>
+          {% if can_scope %}<a class="btn btn--ghost btn--sm" href="{{ url_for('context.edit_axis', axis_id=a.id) }}">Modifier</a>{% endif %}
+        </div>
+        {% else %}<p class="muted" style="font-size:12.5px;margin:0;">{{ "Aucune orientation stratégique saisie." if kind == 'ORIENTATION' else "Aucun axe saisi : reprenez les axes de votre politique." }}</p>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
   </div>
 </div>
 
@@ -21,7 +97,7 @@
     {% if current_user.can_edit %}<a class="btn btn--primary btn--sm" href="{{ url_for('context.create_issue') }}">+ Enjeu</a>{% endif %}</div>
   <div class="panel__body--flush"><div class="table-wrap">
     <table class="grid" data-search{% if current_user.can_edit %} data-bulk="enjeux"{% endif %}>
-      <thead><tr><th style="width:80px;">Réf.</th><th style="width:110px;">Type</th><th>Enjeu</th><th>Effet sur le système de management et prise en compte</th><th style="width:140px;">Risques liés</th>{% if current_user.can_edit %}<th style="width:80px;"></th>{% endif %}</tr></thead>
+      <thead><tr><th style="width:80px;">Réf.</th><th style="width:110px;">Type</th><th>Enjeu</th><th>Effet sur le système de management et prise en compte</th><th style="width:150px;">Orientations / axes</th><th style="width:140px;">Risques liés</th>{% if current_user.can_edit %}<th style="width:150px;"></th>{% endif %}</tr></thead>
       <tbody>
       {% for i in issues %}
         <tr data-id="{{ i.id }}" style="{{ 'opacity:.5' if not i.active }}">
@@ -29,11 +105,12 @@
           <td class="muted">{{ i.kind.label }}<div style="font-size:11px;">{{ i.category.label }}</div></td>
           <td class="subj">{{ i.title }}{% if i.description %}<div class="muted" style="font-size:11.5px;">{{ i.description|truncate(140) }}</div>{% endif %}</td>
           <td style="font-size:12px;">{{ i.effect or '' }}{% if i.response %}<div class="muted">→ {{ i.response }}</div>{% endif %}</td>
+          <td>{% for a in i.axes %}<span class="chip" title="{{ a.kind.label }} : {{ a.title }}">{{ a.ref }}</span> {% else %}<span class="muted">-</span>{% endfor %}</td>
           <td>{% for r in i.risks %}<a class="chip" href="{{ url_for('risks.detail', risk_id=r.id) }}">{{ r.ref }}</a> {% else %}<span class="muted">-</span>{% endfor %}</td>
-          {% if current_user.can_edit %}<td><a class="btn btn--ghost btn--sm" href="{{ url_for('context.edit_issue', issue_id=i.id) }}">Modifier</a></td>{% endif %}
+          {% if current_user.can_edit %}<td style="white-space:nowrap;"><a class="btn btn--ghost btn--sm" href="{{ url_for('context.edit_issue', issue_id=i.id) }}">Modifier</a> <a class="btn btn--subtle btn--sm" href="{{ url_for('risks.create', enjeu=i.id) }}" title="Créer un risque ou une opportunité lié à cet enjeu, prérempli">+ Risque</a></td>{% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="6"><div class="empty" style="padding:24px;"><h3>Aucun enjeu</h3><p>Identifiez les enjeux internes et externes qui influencent la sécurité de l'information.</p></div></td></tr>
+        <tr><td colspan="7"><div class="empty" style="padding:24px;"><h3>Aucun enjeu</h3><p>Identifiez les enjeux internes et externes qui influencent la sécurité de l'information.</p></div></td></tr>
       {% endfor %}
       </tbody>
     </table>
@@ -45,7 +122,7 @@
     {% if current_user.can_edit %}<a class="btn btn--primary btn--sm" href="{{ url_for('context.create_party') }}">+ Partie intéressée</a>{% endif %}</div>
   <div class="panel__body--flush"><div class="table-wrap">
     <table class="grid" data-search{% if current_user.can_edit %} data-bulk="parties"{% endif %}>
-      <thead><tr><th style="width:80px;">Réf.</th><th style="width:220px;">Partie intéressée</th><th>Besoins et attentes</th><th>Réponse du système de management</th><th style="width:110px;">Exigences</th>{% if current_user.can_edit %}<th style="width:80px;"></th>{% endif %}</tr></thead>
+      <thead><tr><th style="width:80px;">Réf.</th><th style="width:220px;">Partie intéressée</th><th>Besoins et attentes</th><th>Réponse du système de management</th><th style="width:200px;">Surveillance</th><th style="width:110px;">Exigences</th>{% if current_user.can_edit %}<th style="width:80px;"></th>{% endif %}</tr></thead>
       <tbody>
       {% for p in parties %}
         <tr data-id="{{ p.id }}">
@@ -53,11 +130,12 @@
           <td class="subj">{{ p.name }}<div class="muted" style="font-size:11px;">{{ p.category.label }} - influence {{ ['', 'faible', 'moyenne', 'forte'][p.influence] }}</div></td>
           <td style="font-size:12px;">{{ p.expectations or '-' }}</td>
           <td style="font-size:12px;">{% if p.retained %}{{ p.response or '-' }}{% else %}<span class="muted">Non retenues dans le système de management</span>{% endif %}</td>
+          <td style="font-size:12px;">{{ p.monitoring or '-' }}{% if p.monitoring_frequency %}<div class="muted" style="font-size:11px;">{{ p.monitoring_frequency.label }}</div>{% endif %}</td>
           <td>{% for r in p.requirements %}<a class="chip" href="{{ url_for('requirements.index') }}#r{{ r.id }}">{{ r.ref }}</a> {% else %}<span class="muted">-</span>{% endfor %}</td>
           {% if current_user.can_edit %}<td><a class="btn btn--ghost btn--sm" href="{{ url_for('context.edit_party', party_id=p.id) }}">Modifier</a></td>{% endif %}
         </tr>
       {% else %}
-        <tr><td colspan="6"><div class="empty" style="padding:24px;"><h3>Aucune partie intéressée</h3><p>Recensez les parties intéressées pertinentes et leurs exigences.</p></div></td></tr>
+        <tr><td colspan="7"><div class="empty" style="padding:24px;"><h3>Aucune partie intéressée</h3><p>Recensez les parties intéressées pertinentes et leurs exigences.</p></div></td></tr>
       {% endfor %}
       </tbody>
     </table>

@@ -8,7 +8,7 @@ from app.models.organization import TenantMixin
 from app.models.enums import (
     IssueKind, IssueCategory, PartyCategory, ObjectiveStatus, Frequency, Direction, NcSource, NcSeverity,
     NcStatus, SupplierCategory, Criticality, DataAccess, AssessmentResult, SupplierStatus, RequirementType,
-    ComplianceStatus,
+    ComplianceStatus, MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
 )
 
 
@@ -20,6 +20,12 @@ issue_risks = db.Table(
     "issue_risks",
     db.Column("issue_id", db.Integer, db.ForeignKey("context_issues.id", ondelete="CASCADE"), primary_key=True),
     db.Column("risk_id", db.Integer, db.ForeignKey("risks.id", ondelete="CASCADE"), primary_key=True),
+)
+
+issue_axes = db.Table(
+    "issue_axes",
+    db.Column("issue_id", db.Integer, db.ForeignKey("context_issues.id", ondelete="CASCADE"), primary_key=True),
+    db.Column("axis_id", db.Integer, db.ForeignKey("strategic_axes.id", ondelete="CASCADE"), primary_key=True),
 )
 
 requirement_controls = db.Table(
@@ -48,7 +54,54 @@ class ContextIssue(TenantMixin, db.Model):
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
-    risks = db.relationship("Risk", secondary=issue_risks)
+    risks = db.relationship("Risk", secondary=issue_risks, backref=db.backref("context_issues", lazy="select"))
+    axes = db.relationship("StrategicAxis", secondary=issue_axes, back_populates="issues",
+                           order_by="StrategicAxis.kind, StrategicAxis.ref")
+
+
+class StrategicAxis(TenantMixin, db.Model):
+    """Orientation stratégique de l'organisme ou axe de la politique du système de management,
+    auxquels les enjeux (4.1) sont rattachés (3.22)."""
+
+    __tablename__ = "strategic_axes"
+    __table_args__ = (db.UniqueConstraint("organization_id", "ref", name="uq_strategic_axes_org_ref"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    ref = db.Column(db.String(24), nullable=False, index=True)          # OS-01 / AX-01
+    kind = _enum(AxisKind, AxisKind.ORIENTATION, nullable=False)
+    title = db.Column(db.String(300), nullable=False)
+    description = db.Column(db.Text, nullable=True)
+    document_id = db.Column(db.Integer, db.ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)  # politique
+    active = db.Column(db.Boolean, default=True, nullable=False)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    document = db.relationship("Document")
+    issues = db.relationship("ContextIssue", secondary=issue_axes, back_populates="axes")
+
+
+class ScopeInterface(TenantMixin, db.Model):
+    """Interface ou dépendance du périmètre (4.3 c) : activité réalisée par un autre organisme
+    ou une autre entité, et ce qui est échangé avec elle (3.22)."""
+
+    __tablename__ = "scope_interfaces"
+    __table_args__ = (db.UniqueConstraint("organization_id", "ref", name="uq_scope_interfaces_org_ref"),)
+
+    id = db.Column(db.Integer, primary_key=True)
+    ref = db.Column(db.String(24), nullable=False, index=True)          # INT-01
+    name = db.Column(db.String(300), nullable=False)                     # interface identifiée
+    relation = _enum(InterfaceRelation, InterfaceRelation.FOURNISSEUR, nullable=False)
+    nature = _enum(InterfaceNature, InterfaceNature.EXTERNE, nullable=False)
+    exchange = db.Column(db.String(500), nullable=True)                  # type d'échange
+    criticality = _enum(InterfaceCriticality, InterfaceCriticality.MOYENNE, nullable=False)
+    notes = db.Column(db.Text, nullable=True)                            # dépendance, maîtrise, contrat...
+    party_id = db.Column(db.Integer, db.ForeignKey("interested_parties.id", ondelete="SET NULL"), nullable=True)
+    supplier_id = db.Column(db.Integer, db.ForeignKey("suppliers.id", ondelete="SET NULL"), nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    party = db.relationship("InterestedParty")
+    supplier = db.relationship("Supplier")
 
 
 class InterestedParty(TenantMixin, db.Model):
@@ -65,6 +118,8 @@ class InterestedParty(TenantMixin, db.Model):
     retained = db.Column(db.Boolean, default=True, nullable=False)   # exigences traitées par le SMSI (4.2 c)
     response = db.Column(db.Text, nullable=True)       # comment le SMSI y répond
     influence = db.Column(db.Integer, default=2, nullable=False)     # 1 faible .. 3 forte
+    monitoring = db.Column(db.Text, nullable=True)     # mode de surveillance : comment ses exigences sont suivies
+    monitoring_frequency = _enum(MonitoringFrequency, None, nullable=True)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

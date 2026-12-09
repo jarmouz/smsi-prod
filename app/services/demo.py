@@ -15,10 +15,11 @@ from app.extensions import db
 from app.models import (
     AuditPlanItem, CompetenceRequirement, CompetenceRecord, BusinessProcess, ContinuityTest, ChangeRequest,
     CompetenceType, TestType, TestResult, ChangeKind, ChangeRisk, ChangeStatus,
-    ActivityLog, DocumentVersion, ContextIssue, InterestedParty, Objective, Indicator, Measurement,
+    ActivityLog, DocumentVersion, ContextIssue, InterestedParty, StrategicAxis, ScopeInterface, Objective, Indicator, Measurement,
     NonConformity, Supplier, Requirement, IssueKind, IssueCategory, PartyCategory, ObjectiveStatus, Frequency,
     Direction, NcSource, NcSeverity, NcStatus, SupplierCategory, Criticality, DataAccess, AssessmentResult,
     SupplierStatus, RequirementType, ComplianceStatus,
+    MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
     Organization, User, Setting, Control, Risk, RiskAction, Audit, Finding, CorrectiveAction,
     ManagementReview, ReviewAction, Document, Evidence, Attachment, Asset, Incident,
     AwarenessAction, Role, ControlStatus, Treatment, RiskStatus, AuditStatus, FindingType,
@@ -79,6 +80,7 @@ def _wipe(org, log):
     db.session.execute(text("DELETE FROM risk_controls WHERE risk_id IN (SELECT id FROM risks WHERE organization_id = :o)"), {"o": oid})
     db.session.execute(text("DELETE FROM evidence_controls WHERE evidence_id IN (SELECT id FROM evidence WHERE organization_id = :o)"), {"o": oid})
     db.session.execute(text("DELETE FROM issue_risks WHERE issue_id IN (SELECT id FROM context_issues WHERE organization_id = :o)"), {"o": oid})
+    db.session.execute(text("DELETE FROM issue_axes WHERE issue_id IN (SELECT id FROM context_issues WHERE organization_id = :o)"), {"o": oid})
     db.session.execute(text("DELETE FROM requirement_controls WHERE requirement_id IN (SELECT id FROM requirements WHERE organization_id = :o)"), {"o": oid})
     for table, col, src in (("asset_risks", "risk_id", "risks"), ("process_assets", "process_id", "business_processes"),
                             ("test_processes", "test_id", "continuity_tests"), ("change_assets", "change_id", "change_requests"),
@@ -97,7 +99,7 @@ def _wipe(org, log):
         model.query.filter(model.organization_id == oid).delete(synchronize_session=False)
     for model in (ActivityLog, Attachment, CorrectiveAction, NonConformity, AuditPlanItem, CompetenceRecord,
                   CompetenceRequirement, ContinuityTest, BusinessProcess, ChangeRequest, Measurement, Indicator, Objective,
-                  Requirement, InterestedParty, ContextIssue, Supplier, Finding, Audit, ReviewAction, ManagementReview,
+                  Requirement, ScopeInterface, StrategicAxis, InterestedParty, ContextIssue, Supplier, Finding, Audit, ReviewAction, ManagementReview,
                   Incident, Asset, AwarenessAction, DocumentVersion, Document, Evidence, RiskAction, Risk, Control, User):
         model.query.filter(model.organization_id == oid).delete(synchronize_session=False)
     Setting.query.filter(Setting.organization_id == oid, Setting.key.notin_(["org_name", DEMO_FLAG])).delete(synchronize_session=False)
@@ -566,6 +568,27 @@ def _indicator(spec, users, ctrl, objective, n):
     return ind
 
 
+def _context_demo(parties):
+    """Orientations stratégiques, axes de la politique et interfaces du périmètre (3.22)."""
+    db.session.flush()
+    issues = {int(i.ref[-3:]): i for i in ContextIssue.query.all()}
+    docs = {d.ref: d for d in Document.query.all()}
+    counters = {"ORIENTATION": 0, "POLITIQUE": 0}
+    for kind, title, desc, doc, inums in C.AXES:
+        counters[kind] += 1
+        a = StrategicAxis(ref=f"{'OS' if kind == 'ORIENTATION' else 'AX'}-{counters[kind]:02d}", kind=AxisKind(kind),
+                          title=title, description=desc, document_id=docs[doc].id if doc in docs else None)
+        a.issues = [issues[k] for k in inums if k in issues]
+        db.session.add(a)
+    sups = {x.name: x for x in Supplier.query.all()}
+    for n, (name, rel, nat, exch, crit, notes, pnum, sup) in enumerate(C.INTERFACES, 1):
+        db.session.add(ScopeInterface(ref=f"INT-{n:02d}", name=name, relation=InterfaceRelation(rel),
+                                      nature=InterfaceNature(nat), exchange=exch, criticality=InterfaceCriticality(crit),
+                                      notes=notes, party_id=parties[pnum - 1].id if pnum else None,
+                                      supplier_id=sups[sup].id if sup in sups else None))
+    db.session.flush()
+
+
 def _p2_demo(users, ctrl):
     y = date.today().year
     settings_svc.set_many({**C.SCOPE_TEXT, "scope_updated": _d(-120).isoformat()})
@@ -577,8 +600,10 @@ def _p2_demo(users, ctrl):
         db.session.add(i)
     parties = []
     for n, (name, cat, exp, retained, resp, infl) in enumerate(C.PARTIES, 1):
+        mon, freq = C.PARTY_MONITORING[n - 1] if n <= len(C.PARTY_MONITORING) else ("", "")
         p = InterestedParty(ref=f"PI-{n:03d}", name=name, category=PartyCategory(cat), expectations=exp,
-                            retained=retained, response=resp or None, influence=infl)
+                            retained=retained, response=resp or None, influence=infl, monitoring=mon or None,
+                            monitoring_frequency=MonitoringFrequency(freq) if freq else None)
         db.session.add(p)
         parties.append(p)
     db.session.flush()
@@ -598,6 +623,7 @@ def _p2_demo(users, ctrl):
                                 assessment_result=AssessmentResult(res), last_assessment=_d(jlast),
                                 next_assessment=_d(jnext), owner_id=users[owners[cat]].id,
                                 contract_ref=f"CT-{y - 1}-{n:03d}", contract_end=_d(200 + 30 * n)))
+    _context_demo(parties)
     k = 0
     for n, (title, desc, actions, res, owner, jdue, ev, st, inds) in enumerate(C.OBJECTIVES, 1):
         o = Objective(ref=f"OBJ-{y}-{n:02d}", title=title, description=desc, actions=actions, resources=res,

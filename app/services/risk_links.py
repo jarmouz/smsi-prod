@@ -144,9 +144,8 @@ def risk_label(r):
 
 def risk_context(risk):
     """Liens historiques vers le risque (hors RiskLink) : enjeux du contexte (4.1), processus qualité (4.4)."""
-    from app.models import ContextIssue
     from app.models.quality import QmsProcess
-    issues = [i for i in ContextIssue.query.all() if risk in i.risks]
+    issues = sorted(risk.context_issues, key=lambda i: i.ref)
     procs = [p for p in QmsProcess.query.all() if risk in p.risks]
     return issues, procs
 

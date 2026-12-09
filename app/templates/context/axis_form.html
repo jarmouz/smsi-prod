@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Orientation ou axe - {{ APP_NAME }}{% endblock %}
+{% block heading %}{{ 'Modifier ' + a.ref if a else 'Nouvelle orientation ou nouvel axe' }}{% endblock %}
+{% block topactions %}<a href="{{ url_for('context.index') }}#orientations" class="btn btn--ghost btn--sm">Retour</a>{% endblock %}
+{% block content %}
+{% set k = a.kind.value if a else kind %}
+<form method="post" style="max-width:760px;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="panel"><div class="panel__head"><h2>Orientation stratégique ou axe de la politique</h2></div><div class="panel__body stack">
+    <p class="muted" style="font-size:12px;margin:0;">Les enjeux (4.1) se rattachent à ces orientations et axes : on voit ainsi quels enjeux servent chaque orientation de l'organisme et chaque engagement de la politique.</p>
+    <div class="form-grid">
+      <div class="field"><label for="kind">Type</label><select id="kind" name="kind">{% for x in AxisKind %}<option value="{{ x.value }}" {{ 'selected' if k == x.value }}>{{ x.label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="document_id">Document de référence</label><select id="document_id" name="document_id"><option value="">-</option>{% for d in docs %}<option value="{{ d.id }}" {{ 'selected' if a and a.document_id == d.id }}>{{ d.ref }} - {{ d.title|truncate(70) }}</option>{% endfor %}</select><div class="hint">Ex. la politique du système de management, le plan stratégique.</div></div>
+    </div>
+    <div class="field"><label for="title">Intitulé *</label><input id="title" type="text" name="title" required maxlength="300" value="{{ a.title if a else '' }}" placeholder="Ex. Devenir le partenaire de référence du secteur bancaire"></div>
+    <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="3">{{ a.description or '' if a else '' }}</textarea></div>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="active" {{ 'checked' if not a or a.active }} style="width:auto;"> Toujours d'actualité</label>
+    <div><button class="btn btn--primary" type="submit">Enregistrer</button></div>
+  </div></div>
+</form>
+{% if a %}
+<div class="panel" style="margin-top:16px;max-width:760px;"><div class="panel__head"><h2>Enjeux rattachés</h2><span class="rail__badge">{{ a.issues|length }}</span></div><div class="panel__body">
+  {% for i in a.issues %}<div style="font-size:12.5px;padding:2px 0;"><a class="ref" href="{{ url_for('context.edit_issue', issue_id=i.id) }}">{{ i.ref }}</a> {{ i.title }}</div>{% else %}<p class="muted" style="font-size:12.5px;margin:0;">Aucun enjeu rattaché.</p>{% endfor %}
+  <form method="post" action="{{ url_for('context.delete_axis', axis_id=a.id) }}" style="margin-top:12px;" onsubmit="return confirm('Supprimer {{ a.ref }} ? Il sera retiré des enjeux.');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer</button></form>
+</div></div>
+{% endif %}
+{% endblock %}

@@ -14,6 +14,10 @@
     <div class="field"><label>Besoins et attentes (exigences)</label><textarea name="expectations" rows="3">{{ p.expectations if p else '' }}</textarea></div>
     <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="retained" {{ 'checked' if not p or p.retained }} style="width:auto;"> Exigences traitées par le système de management (4.2 c)</label>
     <div class="field"><label>Réponse du système de management</label><textarea name="response" rows="2">{{ p.response if p else '' }}</textarea></div>
+    <div class="form-grid">
+      <div class="field"><label for="monitoring">Mode de surveillance (comment ses exigences sont suivies)</label><textarea id="monitoring" name="monitoring" rows="2" placeholder="Ex. enquête de satisfaction, revue contractuelle, veille réglementaire, comité de pilotage...">{{ p.monitoring or '' if p else '' }}</textarea></div>
+      <div class="field"><label for="monitoring_frequency">Fréquence de surveillance</label><select id="monitoring_frequency" name="monitoring_frequency"><option value="">-</option>{% for x in MonitoringFrequency %}<option value="{{ x.value }}" {{ 'selected' if p and p.monitoring_frequency == x }}>{{ x.label }}</option>{% endfor %}</select></div>
+    </div>
     <p class="muted" style="font-size:11.5px;margin:0;">Les exigences légales, réglementaires et contractuelles précises de cette partie se recensent dans le registre des exigences, en la désignant comme émetteur.</p>
     <div><button class="btn btn--primary" type="submit">Enregistrer</button></div>
   </div></div>

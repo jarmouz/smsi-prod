@@ -13,7 +13,8 @@
     <div class="panel">
       <div class="panel__head"><h2>Description du risque</h2></div>
       <div class="panel__body stack">
-        <div class="field"><label>Intitulé *</label><input type="text" name="title" required value="{{ risk.title if risk else '' }}" placeholder="Ex. Compromission de comptes à privilèges"></div>
+        {% if prefill.issue %}<div class="flash flash--info" style="margin:0;">Créé depuis l'enjeu <b>{{ prefill.issue.ref }}</b> ({{ prefill.issue.kind.label|lower }}) : le risque lui sera lié. Reformulez l'intitulé et complétez la cotation.</div>{% endif %}
+        <div class="field"><label>Intitulé *</label><input type="text" name="title" required value="{{ risk.title if risk else prefill.title or '' }}" placeholder="Ex. Compromission de comptes à privilèges"></div>
         <input type="hidden" name="smi_present" value="1">
         <div class="form-grid">
           <div class="field"><label>Domaine</label><select name="risk_domain" id="risk-domain">{% for k, l in domains %}<option value="{{ k }}" {{ 'selected' if (risk.domain_key if risk else 'SECURITE') == k }}>{{ l }}</option>{% endfor %}</select></div>
@@ -29,12 +30,12 @@
         </div>
         {%- endif %}
         <div class="form-grid">
-        <div class="field"><label>Événement redouté (description)</label><textarea name="description" rows="2" placeholder="Ce qui peut arriver">{{ risk.description if risk else '' }}</textarea></div>
+        <div class="field"><label>Événement redouté (description)</label><textarea name="description" rows="2" placeholder="Ce qui peut arriver">{{ risk.description if risk else prefill.description or '' }}</textarea></div>
         <div class="field"><label>Conséquences</label><textarea name="consequence" rows="2" placeholder="Effets sur l'organisation, les clients, les personnes concernées...">{{ risk.consequence or '' if risk else '' }}</textarea></div>
         </div>
         <div class="form-grid form-grid--3">
           <div class="field"><label>Actif / périmètre</label><input type="text" name="asset" value="{{ risk.asset if risk else '' }}"></div>
-          <div class="field"><label>Menace ou cause</label><input type="text" name="threat" value="{{ risk.threat if risk else '' }}"></div>
+          <div class="field"><label>Menace ou cause</label><input type="text" name="threat" value="{{ risk.threat if risk else prefill.threat or '' }}"></div>
           <div class="field"><label>Vulnérabilité ou facteur</label><input type="text" name="vulnerability" value="{{ risk.vulnerability if risk else '' }}"></div>
         </div>
 
@@ -44,6 +45,17 @@
             <div class="ctrl-picker">{% for a in assets %}<label><input type="checkbox" name="assets" value="{{ a.id }}" {{ 'checked' if risk and a in risk.assets }}><span class="ref">{{ a.ref }}</span><span>{{ a.name }}</span></label>{% else %}<p class="muted" style="font-size:12px;margin:4px;">Aucun actif dans l'inventaire.</p>{% endfor %}</div>
           </div>
           <div class="hint">Le champ « Actif / périmètre » reste disponible pour un libellé libre.</div></div>
+        {%- set sel_issues = (risk.context_issues|map(attribute='id')|list) if risk else (prefill.issue_ids or []) %}
+        <div class="field"><label>Enjeux du contexte à l'origine (4.1)</label>
+          <input type="hidden" name="issues_present" value="1">
+          {% if issues %}
+          <div class="picker picker--wide" data-picker>
+            <div class="picker__bar"><input type="search" placeholder="Filtrer les enjeux" aria-label="Filtrer les enjeux"><span class="picker__count"></span></div>
+            <div class="ctrl-picker">{% for i in issues %}<label style="{{ 'opacity:.6' if not i.active }}"><input type="checkbox" name="issues" value="{{ i.id }}" {{ 'checked' if i.id in sel_issues }}><span class="ref">{{ i.ref }}</span><span>{{ i.title }}</span></label>{% endfor %}</div>
+          </div>
+          <div class="hint">Le lien apparaît aussi sur l'enjeu : inutile de le refaire dans la page Contexte.</div>
+          {% else %}<p class="muted" style="font-size:12px;margin:0;">Aucun enjeu saisi dans la page Contexte.</p>{% endif %}
+        </div>
       </div>
     </div>
 
@@ -123,7 +135,8 @@
         {% else %}<p class="muted">Aucune norme à annexe de mesures n'est active (27001, 27701, 42001) : décrivez le traitement dans la description.</p>{% endif %}
       </div>
     </div>
-    <div><button class="btn btn--primary" type="submit">{{ 'Enregistrer' if risk else 'Créer le risque' }}</button></div>
+    <div class="meta-inline" style="gap:8px;flex-wrap:wrap;"><button class="btn btn--primary" type="submit">{{ 'Enregistrer' if risk else 'Créer le risque' }}</button>
+      {% if prefill.issue %}<button class="btn btn--subtle" type="submit" name="then" value="enjeux">Créer et revenir aux enjeux</button>{% endif %}</div>
   </div>
 </form>
 <script>

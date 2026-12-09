@@ -378,6 +378,29 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Contexte de l'organisme, lot B des retours BFI (3.22.0)
+
+- **Interfaces et dépendances (4.3 c)** : tableau structuré (interface identifiée,
+  relation, nature, type d'échange, criticité SMI, dépendance et maîtrise), relié si
+  besoin à une partie intéressée et à un fournisseur. L'ancien champ libre reste
+  disponible pour des précisions complémentaires et n'apparaît que s'il est rempli.
+- **Organigramme** : dépôt d'une image, d'un PDF, d'un fichier Visio ou Office ;
+  l'image ou le PDF s'affiche directement dans la page Contexte, les versions
+  précédentes sont conservées. Affichage servi avec des en-têtes restrictifs (une
+  image SVG ne peut exécuter aucun script).
+- **Orientations stratégiques et axes de la politique** : deux listes gérées par le
+  RSSI (références OS-xx et AX-xx, document de référence possible). Chaque enjeu s'y
+  rattache par cases à cocher ; l'export du contexte les reprend.
+- **Enjeux et risques sans double saisie** : bouton « + Risque » sur chaque enjeu et
+  « Enregistrer et créer un risque lié » dans la fiche de l'enjeu. La fiche du risque
+  est préremplie (intitulé, cause, description) et liée à l'enjeu. Le formulaire du
+  risque propose aussi les enjeux à l'origine : le lien saisi d'un côté apparaît de
+  l'autre.
+- **Parties intéressées** : champs « Mode de surveillance » et « Fréquence » (en
+  continu, mensuelle à annuelle, à chaque événement), dans le tableau et l'export.
+- Démonstration Fictivia : 4 orientations, 5 axes de la PSSI, 8 interfaces, mode de
+  surveillance de chaque partie intéressée.
+
 ### Retours de recette BFI, lot A (3.21.0)
 
 - **Déconnexion après inactivité** : 30 minutes par défaut, réglables de 5 à 480 par

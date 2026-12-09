@@ -1,0 +1,29 @@
+{% extends 'base.html' %}
+{% block title %}Interface - {{ APP_NAME }}{% endblock %}
+{% block heading %}{{ 'Modifier ' + it.ref if it else 'Nouvelle interface' }}{% endblock %}
+{% block topactions %}<a href="{{ url_for('context.index') }}#interfaces" class="btn btn--ghost btn--sm">Retour</a>{% endblock %}
+{% block content %}
+<form method="post" style="max-width:820px;">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <div class="panel"><div class="panel__head"><h2>Interface ou dépendance du périmètre (4.3 c)</h2></div><div class="panel__body stack">
+    <div class="field"><label for="name">Interface identifiée *</label><input id="name" type="text" name="name" required maxlength="300" value="{{ it.name if it else '' }}" placeholder="Ex. Hébergeur du système d'information, Direction des achats du groupe, Banque centrale"></div>
+    <div class="form-grid form-grid--3">
+      <div class="field"><label for="relation">Relation</label><select id="relation" name="relation">{% for x in InterfaceRelation %}<option value="{{ x.value }}" {{ 'selected' if (it.relation if it else InterfaceRelation.FOURNISSEUR) == x }}>{{ x.label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="nature">Nature</label><select id="nature" name="nature">{% for x in InterfaceNature %}<option value="{{ x.value }}" {{ 'selected' if (it.nature if it else InterfaceNature.EXTERNE) == x }}>{{ x.label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="criticality">Criticité SMI</label><select id="criticality" name="criticality">{% for x in InterfaceCriticality %}<option value="{{ x.value }}" {{ 'selected' if (it.criticality if it else InterfaceCriticality.MOYENNE) == x }}>{{ x.label }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="field"><label for="exchange">Type d'échange</label><input id="exchange" type="text" name="exchange" maxlength="500" value="{{ it.exchange or '' if it else '' }}" placeholder="Ex. données clients (API), prestation d'hébergement, reporting réglementaire, flux financiers"></div>
+    <div class="field"><label for="notes">Dépendance et maîtrise</label><textarea id="notes" name="notes" rows="2" placeholder="Ex. contrat et clauses de sécurité, accord de service, point de contact, plan de secours">{{ it.notes or '' if it else '' }}</textarea></div>
+    <div class="form-grid">
+      <div class="field"><label for="party_id">Partie intéressée correspondante</label><select id="party_id" name="party_id"><option value="">-</option>{% for p in parties %}<option value="{{ p.id }}" {{ 'selected' if it and it.party_id == p.id }}>{{ p.ref }} - {{ p.name|truncate(60) }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="supplier_id">Fournisseur correspondant</label><select id="supplier_id" name="supplier_id"><option value="">-</option>{% for x in suppliers %}<option value="{{ x.id }}" {{ 'selected' if it and it.supplier_id == x.id }}>{{ x.name|truncate(60) }}</option>{% endfor %}</select></div>
+    </div>
+    <div class="meta-inline" style="gap:8px;flex-wrap:wrap;"><button class="btn btn--primary" type="submit">Enregistrer</button>
+      <button class="btn btn--subtle" type="submit" name="then" value="autre">Enregistrer et saisir une autre</button></div>
+  </div></div>
+</form>
+{% if it %}
+<form method="post" action="{{ url_for('context.delete_interface', itf_id=it.id) }}" style="margin-top:12px;" onsubmit="return confirm('Supprimer l\'interface {{ it.ref }} ?');">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer cette interface</button></form>
+{% endif %}
+{% endblock %}

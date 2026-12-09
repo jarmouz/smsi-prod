@@ -339,6 +339,18 @@ SupplierCategory = _labelled("SupplierCategory", [
     ("TELECOM", "Télécoms / réseau"), ("SECURITE", "Services de sécurité"), ("CONSEIL", "Conseil / prestations"),
     ("MATERIEL", "Matériel"), ("AUTRE", "Autre")])
 Criticality = _labelled("Criticality", [("CRITIQUE", "Critique"), ("IMPORTANT", "Important"), ("STANDARD", "Standard")])
+# Contexte (3.22) : surveillance des parties intéressées, orientations, interfaces du périmètre
+MonitoringFrequency = _labelled("MonitoringFrequency", [
+    ("CONTINUE", "En continu"), ("MENSUELLE", "Mensuelle"), ("TRIMESTRIELLE", "Trimestrielle"),
+    ("SEMESTRIELLE", "Semestrielle"), ("ANNUELLE", "Annuelle"), ("EVENEMENT", "À chaque événement ou changement")])
+AxisKind = _labelled("AxisKind", [("ORIENTATION", "Orientation stratégique"), ("POLITIQUE", "Axe de la politique")])
+InterfaceRelation = _labelled("InterfaceRelation", [
+    ("CLIENT", "Client"), ("FOURNISSEUR", "Fournisseur / prestataire"), ("SOUS_TRAITANT", "Sous-traitant"),
+    ("GROUPE", "Groupe / maison mère / filiale"), ("AUTORITE", "Autorité / régulateur"), ("PARTENAIRE", "Partenaire"),
+    ("ENTITE_INTERNE", "Entité interne hors périmètre"), ("AUTRE", "Autre")])
+InterfaceNature = _labelled("InterfaceNature", [("EXTERNE", "Externe"), ("INTERNE", "Interne")])
+InterfaceCriticality = _labelled("InterfaceCriticality", [
+    ("FAIBLE", "Faible"), ("MOYENNE", "Moyenne"), ("ELEVEE", "Élevée"), ("CRITIQUE", "Critique")])
 DataAccess = _labelled("DataAccess", [("AUCUN", "Aucun accès"), ("INTERNE", "Données internes"),
                                       ("CONFIDENTIEL", "Données confidentielles"), ("PERSONNEL", "Données personnelles")])
 AssessmentResult = _labelled("AssessmentResult", [("NON_EVALUE", "Non évalué"), ("CONFORME", "Conforme"),

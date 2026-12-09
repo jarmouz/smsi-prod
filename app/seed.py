@@ -201,6 +201,9 @@ UPGRADE_DDL = [
     "ALTER TABLE assets ADD COLUMN IF NOT EXISTS source_missing_since TIMESTAMP NULL",
     "CREATE INDEX IF NOT EXISTS ix_assets_connector_id ON assets (connector_id)",
     "CREATE UNIQUE INDEX IF NOT EXISTS uq_assets_connector_ext ON assets (connector_id, external_id) WHERE connector_id IS NOT NULL",
+    # Contexte (3.22) : surveillance des parties intéressées (orientations, axes, interfaces : create_all)
+    "ALTER TABLE interested_parties ADD COLUMN IF NOT EXISTS monitoring TEXT NULL",
+    "ALTER TABLE interested_parties ADD COLUMN IF NOT EXISTS monitoring_frequency VARCHAR(24) NULL",
 ]
 
 # Tables rattachées à une organisation (voir TenantMixin)

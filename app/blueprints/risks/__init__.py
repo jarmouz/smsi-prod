@@ -72,6 +72,14 @@ def _smi_fields(r):
         fw_svc.set_links(r, [c for c in f.getlist("fw") if c not in base], collapse=False)
 
 
+def _issues_from_form(r):
+    """Enjeux du contexte (4.1) liés au risque : même lien que celui de la fiche de l'enjeu."""
+    from app.models import ContextIssue
+    if request.form.get("issues_present"):
+        ids = request.form.getlist("issues", type=int)
+        r.context_issues = ContextIssue.query.filter(ContextIssue.id.in_(ids)).all() if ids else []
+
+
 def _analysis_fields(r):
     """Conséquences et impact par dimension (l'impact retenu est le maximum des dimensions cotées)."""
     from app.services import risk_criteria
@@ -121,7 +129,9 @@ def _form_ctx(risk):
     from app.services import frameworks as fw_svc
     codes = [f.code for f in fw_svc.active()]
     explicit = {f.code for f in fw_svc.frameworks_of(risk)} if risk else set()
-    return dict(control_groups=_control_groups(), users=User.query.filter_by(is_active_flag=True).order_by(User.name).all(),
+    from app.models import ContextIssue
+    return dict(issues=ContextIssue.query.order_by(ContextIssue.ref).all(), prefill={},
+                control_groups=_control_groups(), users=User.query.filter_by(is_active_flag=True).order_by(User.name).all(),
                 assets=Asset.query.order_by(Asset.ref).all(), Treatment=Treatment, RiskStatus=RiskStatus, risk=risk,
                 domains=domains_for(codes, risk.risk_domain if risk else None),
                 fw_list=fw_svc.active(), fw_on=explicit,
@@ -213,10 +223,22 @@ def create():
             _analysis_fields(r)
             db.session.add(r)
             _smi_fields(r)
+            _issues_from_form(r)
             db.session.commit()
-            flash(f"{'Opportunité' if r.is_opportunity else 'Risque'} {r.ref} créé{'e' if r.is_opportunity else ''}.", "success")
+            linked = ", ".join(i.ref for i in r.context_issues)
+            flash(f"{'Opportunité' if r.is_opportunity else 'Risque'} {r.ref} créé{'e' if r.is_opportunity else ''}"
+                  + (f", lié à l'enjeu {linked}." if linked else "."), "success")
+            if request.form.get("then") == "enjeux":
+                return redirect(url_for("context.index") + "#enjeux")
             return redirect(url_for("risks.detail", risk_id=r.id))
-    return render_template("risks/form.html", **_form_ctx(None))
+    ctx = _form_ctx(None)
+    # Depuis un enjeu (Contexte > + Risque) : fiche préremplie et reliée à l'enjeu
+    from app.models import ContextIssue
+    if (iid := request.args.get("enjeu", type=int)) and (issue := db.session.get(ContextIssue, iid)):
+        ctx["prefill"] = {"issue": issue, "title": issue.title, "threat": issue.title,
+                          "description": issue.effect or issue.description or "",
+                          "issue_ids": [issue.id]}
+    return render_template("risks/form.html", **ctx)
 
 
 @bp.route("/<int:risk_id>")
@@ -253,6 +275,7 @@ def edit(risk_id):
         r.assets = Asset.query.filter(Asset.id.in_(asset_ids)).all() if asset_ids else []
         _analysis_fields(r)
         _smi_fields(r)
+        _issues_from_form(r)
         was_flagged = bool(r.reassess_at)
         r.clear_reassess()                      # fiche revue et enregistrée : réévaluation faite
         db.session.commit()
