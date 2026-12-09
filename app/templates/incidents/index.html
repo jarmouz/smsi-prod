@@ -2,7 +2,7 @@
 {% from 'partials/macros.html' import severity, incident_status %}
 {% block title %}Incidents - {{ APP_NAME }}{% endblock %}
 {% block heading %}Gestion des incidents{% endblock %}
-{% block topactions %}{% if current_user.can_edit %}<a href="{{ url_for('incidents.create') }}" class="btn btn--primary btn--sm">+ Déclarer un incident</a>{% endif %}{% endblock %}
+{% block topactions %}{% if current_user.can_edit %}<a href="{{ url_for('imports.upload', kind='incidents') }}" class="btn btn--subtle btn--sm">Importer</a> <a href="{{ url_for('incidents.create') }}" class="btn btn--primary btn--sm">+ Déclarer un incident</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-bottom:16px;">
   <div class="kpi kpi--ouvert"><div class="kpi__label">Incidents ouverts</div><div class="kpi__value">{{ stats.ouverts }}</div></div>

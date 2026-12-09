@@ -378,6 +378,21 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Import des incidents, lot G des retours BFI (3.25.0)
+
+- Registre des incidents > **Importer** : fichier Excel ou CSV (ou tableau d'un Word / PDF
+  avec l'assistance IA), en trois étapes comme les autres imports : correspondance des
+  colonnes proposée automatiquement (« N° ticket », « Objet », « Criticité », « Assigné
+  à »… sont reconnus), aperçu ligne par ligne, puis application. Rien n'est écrit avant
+  la confirmation.
+- Champs : référence, intitulé, description, catégorie, gravité, statut, date de
+  détection, signalé par, responsable (nom ou e-mail), mesure concernée (A.8.7, 5.34,
+  références 2013 converties), impact, traitement, date de clôture.
+- Une date de clôture passe l'incident au statut Clôturé ; une date future ou
+  illisible est ignorée et signalée ; un incident déjà présent (même référence, ou même
+  intitulé et même date) est mis à jour, jamais dupliqué ; les doublons du fichier sont
+  rejetés. Modèle Excel téléchargeable avec listes déroulantes.
+
 ### Documents et preuves, lot D des retours BFI (3.24.0)
 
 - **Séparation des tâches** (Administration > Documents et preuves) : aucune (comportement

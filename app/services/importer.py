@@ -562,9 +562,12 @@ def _show(k, val, ctx):
         return "Oui" if val else "Non"
     if hasattr(val, "label"):
         return val.label
-    if k == "owner_id":
+    if k in ("owner_id", "assignee_id"):
         u = ctx["users_by_id"].get(val)
         return u.name if u else "-"
+    if k == "control_id":
+        c = ctx.get("controls_by_id", {}).get(val)
+        return (getattr(c, "annex_ref", None) or c.ref) if c else "-"
     if isinstance(val, (list, tuple, set)):
         return ", ".join(getattr(x, "annex_ref", None) or getattr(x, "ref", str(x)) for x in val) or "-"
     if isinstance(val, date):
@@ -1355,6 +1358,179 @@ def _supplier_apply(plan, ctx):
     return stats
 
 
+
+# --------------------------------------------------------------- Incidents (3.25)
+from app.models import Incident, IncidentCategory, IncidentSeverity, IncidentStatus  # noqa: E402
+
+ICAT_TABLE = [
+    (IncidentCategory.MALVEILLANCE, ["malveillance", "acte malveillant", "attaque", "cyberattaque", "intrusion",
+                                     "piratage", "phishing", "hameconnage", "rancongiciel", "ransomware", "malware",
+                                     "virus", "logiciel malveillant", "fraude", "ddos", "deni de service", "usurpation",
+                                     "compromission", "spam", "sabotage", "malicious"]),
+    (IncidentCategory.DIVULGATION, ["divulgation", "fuite", "fuite de donnees", "violation de donnees",
+                                    "violation de donnees personnelles", "data breach", "confidentialite",
+                                    "exposition", "envoi a tort", "mauvais destinataire", "publication"]),
+    (IncidentCategory.PERTE_VOL, ["perte", "vol", "perte vol", "perte ou vol", "egare", "egaree", "disparition",
+                                  "theft", "lost", "stolen", "materiel perdu", "materiel vole"]),
+    (IncidentCategory.ERREUR_HUMAINE, ["erreur", "erreur humaine", "erreur de manipulation", "mauvaise manipulation",
+                                       "faute", "oubli", "negligence", "mauvaise configuration", "human error",
+                                       "suppression accidentelle", "erreur utilisateur"]),
+    (IncidentCategory.PANNE, ["panne", "indisponibilite", "dysfonctionnement", "defaillance", "coupure", "outage",
+                              "bug", "anomalie", "incident technique", "technique", "lenteur", "crash", "arret",
+                              "interruption", "disponibilite", "materiel", "reseau", "electrique"]),
+    (IncidentCategory.AUTRE, ["autre", "autres", "divers", "other", "non classe", "inconnu"]),
+]
+ISEV_TABLE = [
+    (IncidentSeverity.CRITIQUE, ["critique", "critical", "tres grave", "grave", "p1", "s1", "niveau 1", "majeure critique",
+                                 "urgent", "tres eleve", "tres elevee", "bloquant", "catastrophique"]),
+    (IncidentSeverity.MAJEUR, ["majeur", "majeure", "major", "important", "importante", "eleve", "elevee", "haute",
+                               "high", "significatif", "p2", "s2", "niveau 2", "moyen", "moyenne", "medium"]),
+    (IncidentSeverity.MINEUR, ["mineur", "mineure", "minor", "faible", "bas", "basse", "low", "negligeable", "p3",
+                               "p4", "s3", "s4", "niveau 3", "limite", "limitee", "sans impact"]),
+]
+ISTATUS_TABLE = [
+    (IncidentStatus.CLOTURE, ["cloture", "cloturee", "clos", "close", "ferme", "fermee", "closed", "termine",
+                              "terminee", "archive", "solde"]),
+    (IncidentStatus.RESOLU, ["resolu", "resolue", "resolved", "corrige", "corrigee", "traite", "traitee", "retabli",
+                             "fixed", "done", "fait"]),
+    (IncidentStatus.EN_COURS, ["en cours", "en traitement", "en analyse", "in progress", "ouvert en cours", "pris en charge",
+                               "investigation", "en investigation", "assigne", "en attente", "suspendu"]),
+    (IncidentStatus.NOUVEAU, ["nouveau", "nouvelle", "new", "ouvert", "ouverte", "open", "a traiter", "declare",
+                              "signale", "a qualifier", "enregistre"]),
+]
+
+
+def _incident_plan(rows, ctx):
+    existing = Incident.query.all()
+    by_ref = {x.ref.lower(): x for x in existing}
+    by_key = {}
+    for x in existing:
+        by_key.setdefault((norm(x.title), x.detected_at), x)
+    users = ctx["users"]
+    ctrl_by_ref = {c.ref: c for c in Control.of().all()}
+    ctx["controls_by_id"] = {c.id: c for c in ctrl_by_ref.values()}
+    alloc = RefAllocator(by_ref, "INC")
+    labels = {"title": "Intitulé", "description": "Description", "category": "Catégorie", "severity": "Gravité",
+              "status": "Statut", "detected_at": "Détecté le", "reporter": "Signalé par", "assignee_id": "Responsable",
+              "control_id": "Mesure concernée", "impact": "Impact", "resolution": "Traitement / leçons apprises",
+              "closed_at": "Clôturé le"}
+    seen, out = {}, []
+    today = date.today()
+    for line, row in rows:
+        g = row.get
+        if not any((v or "").strip() for v in row.values()):
+            continue
+        res = {"line": line, "label": "", "action": "create", "errors": [], "warnings": [], "changes": [], "values": {}}
+        title = (g("title") or "").strip()
+        cref = (g("ref") or "").strip()
+        res["label"] = title[:90] or cref
+        if not title:
+            res.update(action="error", errors=["Intitulé de l'incident manquant."])
+            out.append(res)
+            continue
+        v = res["values"]
+        v["title"] = title[:300]
+        for k in ("description", "impact", "resolution"):
+            if g(k, "").strip():
+                v[k] = g(k).strip()
+        if g("reporter", "").strip():
+            v["reporter"] = g("reporter").strip()[:255]
+        for k, tbl, lbl in (("category", ICAT_TABLE, "Catégorie"), ("severity", ISEV_TABLE, "Gravité"),
+                            ("status", ISTATUS_TABLE, "Statut")):
+            if g(k, "").strip():
+                val = match_table(g(k), tbl)
+                if val is None:
+                    res["warnings"].append(f"{lbl} « {g(k)} » non reconnu(e).")
+                else:
+                    v[k] = val
+        if g("detected_at", "").strip():
+            d = parse_date(g("detected_at"))
+            if d is None:
+                res["warnings"].append(f"Date de détection « {g('detected_at')} » non reconnue.")
+            elif d > today:
+                res["warnings"].append(f"Date de détection {d:%d/%m/%Y} dans le futur : ignorée.")
+            else:
+                v["detected_at"] = d
+        closed = None
+        if g("closed_at", "").strip():
+            closed = parse_date(g("closed_at"))
+            if closed is None:
+                res["warnings"].append(f"Date de clôture « {g('closed_at')} » non reconnue.")
+            elif v.get("detected_at") and closed < v["detected_at"]:
+                res["warnings"].append("Date de clôture antérieure à la détection : ignorée.")
+                closed = None
+        if g("assignee", "").strip():
+            u = match_user(g("assignee"), users)
+            if u:
+                v["assignee_id"] = u.id
+            else:
+                res["warnings"].append(f"Responsable « {g('assignee')} » introuvable parmi les utilisateurs.")
+        if g("control", "").strip():
+            found, unknown, conv = parse_controls(g("control"), ctrl_by_ref)
+            if found:
+                v["control_id"] = found[0].id
+                if len(found) > 1:
+                    res["warnings"].append(f"Plusieurs mesures citées : seule {found[0].annex_ref} est retenue.")
+            if unknown:
+                res["warnings"].append("Mesure(s) inconnue(s) : " + ", ".join(unknown) + ".")
+            if conv:
+                res["warnings"].append("Références 2013 converties : " + ", ".join(conv) + ".")
+        # date de clôture : vaut statut clôturé ; statut clôturé sans date : date de détection ou aujourd'hui
+        if closed:
+            if v.get("status") not in (None, IncidentStatus.CLOTURE):
+                res["warnings"].append(f"Date de clôture renseignée : statut « {v['status'].label} » remplacé par Clôturé.")
+            v["status"] = IncidentStatus.CLOTURE
+            v["closed_at"] = datetime.combine(closed, datetime.min.time())
+        elif v.get("status") == IncidentStatus.CLOTURE:
+            v["closed_at"] = datetime.combine(v.get("detected_at") or today, datetime.min.time())
+        key = (norm(title), v.get("detected_at"))
+        dup = (seen.get(cref.lower()) if cref else None) or seen.get(key)
+        if dup:
+            res.update(action="error", errors=[f"Doublon : même incident que la ligne {dup}."])
+            out.append(res)
+            continue
+        if cref:
+            seen[cref.lower()] = line
+        seen[key] = line
+        target = (by_ref.get(cref.lower()) if cref else None) or by_key.get(key)
+        if target is not None:
+            res.update(action="update", target=target, label=f"{target.ref} {title}"[:90])
+            if target.closed_at and "closed_at" in v and target.status == IncidentStatus.CLOTURE:
+                v.pop("closed_at")                     # clôture existante conservée
+            _diff(res, target, v, labels, ctx)
+            if not res["changes"]:
+                res["action"] = "same"
+        else:
+            v.setdefault("category", IncidentCategory.AUTRE)
+            v.setdefault("severity", IncidentSeverity.MINEUR)
+            v.setdefault("status", IncidentStatus.NOUVEAU)
+            if not g("category", "").strip():
+                res["warnings"].append("Catégorie absente : « Autre ».")
+            if not g("severity", "").strip():
+                res["warnings"].append("Gravité absente : « Mineur ».")
+            if cref and not alloc.free(cref):
+                res["warnings"].append(f"Réf. « {cref} » non réutilisable : nouvelle référence attribuée.")
+            v["ref"] = alloc.take(cref)
+            res["label"] = f"{v['ref']} {title}"[:90]
+            res["changes"] = [(labels[k], None, _show(k, v[k], ctx)) for k in
+                              ("category", "severity", "status", "detected_at", "assignee_id", "control_id")
+                              if v.get(k) is not None]
+        out.append(res)
+    return out
+
+
+def _incident_apply(plan, ctx):
+    stats = {"create": 0, "update": 0}
+    for r in plan:
+        if r["action"] == "create":
+            db.session.add(Incident(**r["values"]))
+            stats["create"] += 1
+        elif r["action"] == "update":
+            for k, val in r["values"].items():
+                setattr(r["target"], k, val)
+            stats["update"] += 1
+    return stats
+
 # --------------------------------------------------------------- Spécifications
 def F(key, label, synonyms, required=False, hint=""):
     return {"key": key, "label": label, "synonyms": synonyms, "required": required, "hint": hint}
@@ -1549,6 +1725,48 @@ SPECS = {
         "apply": _supplier_apply,
         "needs_one_of": ("name",),
     },
+    "incidents": {
+        "title": "Incidents",
+        "item": "Incident",
+        "back": "incidents.index",
+        "intro": "Crée les incidents du registre et met à jour ceux déjà présents (même référence, ou même intitulé "
+                 "et même date de détection). Une date de clôture passe l'incident au statut Clôturé.",
+        "fields": [
+            F("ref", "Référence", ["réf", "ref", "réf.", "id", "n°", "numéro", "identifiant", "ticket", "n° ticket",
+                                   "code"], hint="conservée si elle est libre"),
+            F("title", "Intitulé", ["titre", "incident", "objet", "libellé", "résumé", "sujet", "intitulé de l'incident",
+                                    "summary", "nom"], required=True),
+            F("description", "Description", ["description de l'incident", "détail", "détails", "faits", "constat",
+                                             "déroulement", "descriptif"]),
+            F("category", "Catégorie", ["type", "type d'incident", "nature", "catégorie d'incident", "famille",
+                                        "origine", "cause", "category"],
+              hint="Malveillance, Panne, Erreur humaine, Perte/vol, Divulgation"),
+            F("severity", "Gravité", ["criticité", "sévérité", "niveau", "priorité", "impact global", "severity",
+                                      "niveau de gravité"], hint="Mineur / Majeur / Critique"),
+            F("status", "Statut", ["état", "status", "avancement", "état de traitement"]),
+            F("detected_at", "Détecté le", ["date", "date de détection", "date de l'incident", "date de survenance",
+                                            "survenu le", "date d'ouverture", "ouvert le", "date de déclaration",
+                                            "déclaré le", "date incident"]),
+            F("reporter", "Signalé par", ["déclarant", "émetteur", "rapporteur", "source", "signalé", "demandeur",
+                                          "reporter"]),
+            F("assignee", "Responsable", ["assigné à", "en charge", "traité par", "responsable du traitement",
+                                          "pilote", "propriétaire", "owner", "intervenant"],
+              hint="nom ou e-mail d'un utilisateur"),
+            F("control", "Mesure concernée", ["mesure", "contrôle", "annexe a", "référence iso", "iso 27001",
+                                              "exigence", "control"], hint="ex. A.8.13"),
+            F("impact", "Impact", ["conséquences", "impacts", "dommages", "impact métier", "données concernées",
+                                   "périmètre impacté"]),
+            F("resolution", "Traitement / leçons apprises", ["résolution", "actions", "actions menées",
+                                                              "mesures prises", "solution", "traitement",
+                                                              "retour d'expérience", "rex", "leçons apprises",
+                                                              "action corrective", "réponse"]),
+            F("closed_at", "Clôturé le", ["date de clôture", "date de fermeture", "fermé le", "clos le",
+                                          "date de résolution", "résolu le", "date de fin"]),
+        ],
+        "plan": _incident_plan,
+        "apply": _incident_apply,
+        "needs_one_of": ("title",),
+    },
 }
 
 
@@ -1625,6 +1843,19 @@ def template_xlsx(kind):
             ws.add_data_validation(dv)
             dv.add(f"{col}2:{col}1000")
         widths = [12, 40, 34, 24, 20, 24, 13, 10, 12, 13, 10, 15, 22, 15, 22]
+    elif kind == "incidents":
+        ws.append(["", "Hameçonnage ciblé de la comptabilité", "Courriel frauduleux imitant un fournisseur",
+                   "Acte malveillant", "Majeur", "Clôturé", (date.today().replace(day=1)).isoformat(), "Service comptable",
+                   "", "A.6.3", "Aucun virement effectué", "Blocage de l'expéditeur, rappel aux équipes",
+                   (date.today().replace(day=2)).isoformat()])
+        ws.append(["", "Indisponibilité de la messagerie", "", "Panne / indisponibilité", "Mineur", "En cours",
+                   date.today().isoformat(), "Support", "", "", "2 heures d'interruption", "", ""])
+        for col, vals in (("D", [c.label for c in IncidentCategory]), ("E", [c.label for c in IncidentSeverity]),
+                          ("F", [c.label for c in IncidentStatus])):
+            dv = DataValidation(type="list", formula1='"' + ",".join(vals) + '"', allow_blank=True)
+            ws.add_data_validation(dv)
+            dv.add(f"{col}2:{col}1000")
+        widths = [14, 38, 34, 20, 11, 12, 13, 18, 20, 14, 28, 34, 13]
     elif kind == "fournisseurs":
         ws.append(["", "Hébergeur Cloud SAS", "Hébergement de la plateforme de production", "Cloud / hébergement",
                    "Critique", "Données personnelles", "Actif", "support@hebergeur.example", "CT-2024-012",

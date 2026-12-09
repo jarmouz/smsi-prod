@@ -182,7 +182,8 @@ def cancel(kind, token):
 def template(kind):
     _spec(kind)
     name = {"dda": "dda_actuelle_modele_import.xlsx", "actifs": "modele_import_actifs.xlsx",
-            "risques": "modele_import_risques.xlsx", "fournisseurs": "modele_import_fournisseurs.xlsx"}[kind]
+            "risques": "modele_import_risques.xlsx", "fournisseurs": "modele_import_fournisseurs.xlsx",
+            "incidents": "modele_import_incidents.xlsx"}[kind]
     return Response(importer.template_xlsx(kind),
                     mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f"attachment; filename={name}"})
