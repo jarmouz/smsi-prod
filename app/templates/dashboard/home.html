@@ -1,5 +1,6 @@
 {% extends 'base.html' %}
-{% from 'partials/macros.html' import risk_chip, cell_color with context %}
+{% from 'partials/macros.html' import risk_chip, cell_color, kpi_svg, kpi_state, kpi_trend with context %}
+{% from 'partials/charts.html' import stacked_bar, donut, columns %}
 {% block title %}Tableau de bord - {{ APP_NAME }}{% endblock %}
 {% block heading %}Tableau de bord{% endblock %}
 
@@ -155,23 +156,95 @@
       </div>
     </div>
 
-    {#- Pilotage -#}
-    <div class="panel">
-      <div class="panel__head"><h2>Pilotage</h2><div class="spacer"></div><a href="{{ url_for('objectives.index') }}" class="btn btn--subtle btn--sm">Objectifs et indicateurs</a></div>
-      <div class="panel__body"><div class="meta-list meta-list--links" style="font-size:12.5px;">
-        <a href="{{ url_for('objectives.index') }}"><span>Indicateurs dans la cible</span><b>{{ pilot.kpi_ok }}/{{ pilot.kpi_total }}{% if pilot.kpi_due %} · {{ pilot.kpi_due }} mesure(s) attendue(s){% endif %}</b></div>
-        <a href="{{ url_for('objectives.index') }}"><span>Objectifs atteints</span><b>{{ pilot.obj_reached }}/{{ pilot.obj_total }}{% if pilot.obj_overdue %} · {{ pilot.obj_overdue }} en retard{% endif %}</b></div>
-        <a href="{{ url_for('suppliers.index', ecarts=1) }}"><span>Fournisseurs avec écarts</span><b>{{ pilot.sup_gaps }}/{{ pilot.sup_total }}</b></a>
-        <a href="{{ url_for('requirements.index') }}"><span>Exigences légales à traiter</span><b>{{ pilot.req_nok }}/{{ pilot.req_total }}{% if pilot.req_todo %} · {{ pilot.req_todo }} à évaluer{% endif %}</b></a>
-      </div></div>
-    </div>
-
     {% if next_review %}
     <a class="panel panel--link" href="{{ url_for('reviews.detail', review_id=next_review.id) }}"><div class="panel__body" style="display:flex;align-items:center;gap:12px;">
       <div style="flex:1;"><b style="font-family:var(--font-display);">Prochaine revue de direction</b><div class="muted" style="font-size:12.5px;">{{ next_review.title }} - {{ next_review.review_date|d }}</div></div>
       <span class="btn btn--ghost btn--sm">Voir</span>
     </div></a>
     {% endif %}
+  </div>
+</div>
+{#- Pilotage du SMI (6.2, 9.1, exigences, fournisseurs) -#}
+{% set P = charts.pilotage %}
+<div class="panel" id="pilotage" style="margin-top:22px;">
+  <div class="panel__head"><h2>Pilotage</h2><div class="spacer"></div>
+    <a href="{{ url_for('objectives.index') }}" class="btn btn--subtle btn--sm">Objectifs et indicateurs</a>
+    <a href="{{ url_for('requirements.index') }}" class="btn btn--subtle btn--sm">Exigences</a>
+    <a href="{{ url_for('suppliers.index') }}" class="btn btn--subtle btn--sm">Fournisseurs</a></div>
+  <div class="panel__body">
+    <div class="dash-grid">
+      <section class="dash-card">
+        <h3 class="dash-card__title">Indicateurs <span>9.1</span></h3>
+        {% if P.indicators.total %}
+        {{ donut(P.indicators, (P.indicators.ok_pct ~ ' %'), 'dans la cible', 'Indicateurs actifs par état :') }}
+        <div class="dash-card__foot">
+          <a href="{{ url_for('objectives.index') }}"{{ ' class=is-alert' if P.indicators.due }}>{{ P.indicators.due }} mesure(s) attendue(s)</a>
+          <a href="{{ url_for('objectives.index') }}#ecarts"{{ ' class=is-alert' if P.indicators.gaps }}>{{ P.indicators.gaps }} écart(s) à analyser</a>
+        </div>
+        {% else %}<p class="muted chart-empty">Aucun indicateur actif.</p>{% endif %}
+      </section>
+      <section class="dash-card">
+        <h3 class="dash-card__title">Objectifs <span>6.2</span></h3>
+        <div class="dash-card__big"><b>{{ P.objectives.reached }}</b> / {{ P.objectives.total }} atteint(s)</div>
+        {{ stacked_bar(P.objectives, 'Aucun objectif défini.') }}
+        {% if P.objectives.total %}<div class="dash-card__foot"><a href="{{ url_for('objectives.index') }}"{{ ' class=is-alert' if P.objectives.overdue }}>{{ P.objectives.overdue }} objectif(s) en retard sur l'échéance</a></div>{% endif %}
+      </section>
+      <section class="dash-card">
+        <h3 class="dash-card__title">Exigences légales et autres <span>4.2</span></h3>
+        {% set R = P.requirements %}{% set conf = (R.segments[0].value * 100 / R.total)|round|int if R.total else 0 %}
+        <div class="dash-card__big"><b>{{ conf }} %</b> conformes</div>
+        {{ stacked_bar(R, 'Aucune exigence recensée.') }}
+      </section>
+      <section class="dash-card">
+        <h3 class="dash-card__title">Fournisseurs actifs</h3>
+        {% set S = P.suppliers %}
+        <div class="dash-card__big"><b>{{ S.segments[1].value }}</b> / {{ S.total }} avec écarts</div>
+        {{ stacked_bar(S, 'Aucun fournisseur actif.') }}
+      </section>
+    </div>
+
+    {% if P.watch %}
+    <div class="section-title" style="margin:20px 0 6px;">Indicateurs à surveiller{% if P.watch_total %} <span class="muted" style="font-weight:500;">· {{ P.watch_total }} hors cible ou en alerte</span>{% endif %}</div>
+    <div class="table-wrap"><table class="grid" data-nopage><thead><tr><th>Indicateur</th><th style="width:140px;">Tendance</th><th style="text-align:right;">Dernière mesure</th><th style="text-align:right;">Cible</th><th>État</th><th>Prochaine mesure</th></tr></thead><tbody>
+      {% for k in P.watch %}{% set st = k.state %}
+      <tr class="row-link" onclick="window.location='{{ url_for('objectives.indicator', ind_id=k.id) }}'">
+        <td class="subj"><a href="{{ url_for('objectives.indicator', ind_id=k.id) }}" style="color:inherit;"><span class="ref">{{ k.ref }}</span> {{ k.name|truncate(60) }}</a>{% if k.open_gaps %}<div class="muted" style="font-size:11px;"><span class="due-cell">{{ k.open_gaps|length }} écart(s) à analyser</span></div>{% endif %}</td>
+        <td>{% if k.measurements|length > 1 %}{{ kpi_svg(k, 130, 34) }}{% else %}<span class="muted" style="font-size:11px;">{{ 'une seule mesure' if k.measurements else 'aucune mesure' }}</span>{% endif %}</td>
+        <td style="text-align:right;font-weight:600;white-space:nowrap;">{{ k.fmt(k.last.value) if k.last else '-' }}</td>
+        <td style="text-align:right;white-space:nowrap;" class="muted">{{ '≥' if k.direction.value == 'HAUSSE' else '≤' }} {{ k.fmt(k.target) }}</td>
+        <td style="white-space:nowrap;">{{ kpi_state(st) }}{% if k.trend is not none %}<div style="font-size:11px;">{{ kpi_trend(k.trend) }}</div>{% endif %}</td>
+        <td style="white-space:nowrap;{{ 'color:var(--red-600);font-weight:600;' if k.measurement_late }}">{{ k.next_due|d }}</td>
+      </tr>
+      {% endfor %}
+    </tbody></table></div>
+    {% endif %}
+  </div>
+</div>
+
+{#- Tendances sur 12 mois -#}
+{% set T = charts.tendances %}
+<div class="panel" id="tendances" style="margin-top:22px;">
+  <div class="panel__head"><h2>Tendances</h2><div class="spacer"></div><span class="muted" style="font-size:11.5px;">12 derniers mois, depuis {{ T.since }}</span></div>
+  <div class="panel__body">
+    <div class="dash-grid dash-grid--3">
+      <section class="dash-card">
+        <h3 class="dash-card__title"><a href="{{ url_for('nonconformities.index') }}">Non-conformités</a> <span>10.2</span></h3>
+        {{ columns(T.nc, 'Non-conformités ouvertes et clôturées') }}
+      </section>
+      <section class="dash-card">
+        <h3 class="dash-card__title"><a href="{{ url_for('incidents.index') }}">Incidents par gravité</a></h3>
+        {{ columns(T.incidents, 'Incidents') }}
+      </section>
+      <section class="dash-card">
+        <h3 class="dash-card__title">Avancement des plans d'action</h3>
+        {% for p in T.plans %}
+        <div class="plan-row">
+          <div class="plan-row__head"><a href="{{ p.url }}">{{ p.label }}</a><span class="muted">{{ p.done_pct ~ ' % réalisées' if p.done_pct is not none else 'aucune action' }}</span></div>
+          {% if p.total %}{{ stacked_bar(p) }}{% endif %}
+        </div>
+        {% endfor %}
+      </section>
+    </div>
   </div>
 </div>
 {% endblock %}

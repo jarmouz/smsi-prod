@@ -1,0 +1,57 @@
+{#- Graphiques du tableau de bord (3.28), géométrie : app/services/dashboard_charts.py.
+    Chaque marque est un lien (liste filtrée) avec une infobulle ; les valeurs restent lisibles sans survol
+    (légende chiffrée, tableau de données repliable). -#}
+
+{#- Barre empilée horizontale + légende chiffrée cliquable -#}
+{% macro stacked_bar(b, empty='Aucune donnée') -%}
+{%- if b.total -%}
+<div class="sbar" role="img" aria-label="{% for s in b.segments if s.value %}{{ s.label }} : {{ s.value }}{{ ', ' if not loop.last }}{% endfor %}">
+  {%- for s in b.segments if s.value %}<a class="sbar__seg" href="{{ s.url or '#' }}" style="flex:{{ s.value }} 1 0;background:{{ s.color }};" title="{{ s.label }} : {{ s.value }} ({{ s.pct|round|int }} %)"></a>{% endfor -%}
+</div>
+<div class="chart-legend">
+  {%- for s in b.segments if s.value %}<a href="{{ s.url or '#' }}"><i style="background:{{ s.color }}"></i>{{ s.label }} <b>{{ s.value }}</b></a>{% endfor -%}
+</div>
+{%- else %}<p class="muted chart-empty">{{ empty }}</p>{% endif -%}
+{%- endmacro %}
+
+{#- Anneau avec valeur centrale -#}
+{% macro donut(d, center, sub, label='') -%}
+<div class="donut">
+  <svg viewBox="0 0 110 110" width="110" height="110" role="img" aria-label="{{ label }}{% for s in d.segments %} {{ s.label }} : {{ s.value }}.{% endfor %}">
+    <circle cx="55" cy="55" r="{{ d.r }}" fill="none" stroke="var(--gray-050)" stroke-width="13"/>
+    {%- for s in d.segments if s.value %}
+    <a href="{{ s.url or '#' }}"><circle class="donut__seg" cx="55" cy="55" r="{{ d.r }}" fill="none" stroke="{{ s.color }}" stroke-width="13"
+      stroke-dasharray="{{ s.dash }}" stroke-dashoffset="{{ s.offset }}" transform="rotate(-90 55 55)"><title>{{ s.label }} : {{ s.value }} ({{ s.pct }} %)</title></circle></a>
+    {%- endfor %}
+    <text x="55" y="56" text-anchor="middle" font-size="20" font-weight="700" fill="var(--ink-900)" font-family="var(--font-display)">{{ center }}</text>
+    <text x="55" y="71" text-anchor="middle" font-size="9.5" fill="var(--ink-500)">{{ sub }}</text>
+  </svg>
+  <div class="chart-legend chart-legend--col">
+    {%- for s in d.segments %}<a href="{{ s.url or '#' }}"{{ ' class=is-zero' if not s.value }}><i style="background:{{ s.color }}"></i>{{ s.label }} <b>{{ s.value }}</b></a>{% endfor -%}
+  </div>
+</div>
+{%- endmacro %}
+
+{#- Histogramme mensuel (groupé ou empilé) + légende + tableau de données -#}
+{% macro columns(c, title) -%}
+<div class="chart-legend">{% for s in c.series %}<span><i style="background:{{ s.color }}"></i>{{ s.label }} <b>{{ s.total }}</b></span>{% endfor %}<span class="muted">sur 12 mois</span></div>
+<svg class="cols" viewBox="0 0 {{ c.width }} {{ c.height }}" width="100%" role="img" aria-label="{{ title }} par mois sur 12 mois{% for s in c.series %}, {{ s.label }} : {{ s.total }}{% endfor %}">
+  {%- for t in c.ticks %}
+  <line x1="{{ c.left }}" x2="{{ c.right }}" y1="{{ t.y }}" y2="{{ t.y }}" stroke="{{ 'var(--line-strong)' if t.label == 0 else 'var(--line)' }}" stroke-width="1"/>
+  <text x="{{ c.left - 5 }}" y="{{ t.y + 3 }}" text-anchor="end" font-size="9.5" fill="var(--ink-500)">{{ t.label }}</text>
+  {%- endfor %}
+  {%- for col in c.cols %}
+  <a href="{{ c.url }}" class="cols__hit"><g>
+    <rect x="{{ col.hx }}" y="{{ c.top }}" width="{{ col.hw }}" height="{{ c.bottom - c.top }}" fill="transparent"/>
+    {%- for b in col.bars %}<rect x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" fill="{{ b.color }}"/>{% endfor %}
+    <title>{{ col.label }}{% for s in c.series %} · {{ s.label }} : {{ col.vals[loop.index0] }}{% endfor %}</title></g></a>
+  <text x="{{ col.x }}" y="{{ c.bottom + 13 }}" text-anchor="middle" font-size="9.5" fill="var(--ink-500)">{{ col.short }}</text>
+  {%- endfor %}
+</svg>
+{%- if c.empty %}<p class="muted chart-empty">Aucun enregistrement sur la période.</p>{% endif %}
+<details class="chart-data"><summary>Voir les données</summary>
+  <div class="table-wrap"><table class="grid" data-nopage><thead><tr><th>Mois</th>{% for s in c.series %}<th style="text-align:right;">{{ s.label }}</th>{% endfor %}</tr></thead><tbody>
+  {%- for col in c.cols %}<tr><td>{{ col.label }}</td>{% for v in col.vals %}<td style="text-align:right;">{{ v }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody></table></div>
+</details>
+{%- endmacro %}

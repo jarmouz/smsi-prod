@@ -378,6 +378,21 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Tableau de bord : pilotage structuré et graphiques (3.28.0)
+
+- **Pilotage** refait en pleine largeur, en quatre cartes : indicateurs (anneau par état : dans la cible, en alerte,
+  hors cible, sans mesure ; mesures attendues et écarts à analyser), objectifs (barre par statut, objectifs en
+  retard), exigences légales et autres (taux de conformité, barre par statut, lien vers la liste filtrée),
+  fournisseurs actifs (avec ou sans écarts). Le bloc précédent avait des liens mal fermés qui cassaient sa mise en page.
+- **Indicateurs à surveiller** : hors cible, en alerte, écart à analyser ou mesure attendue en premier ; courbe
+  avec la cible, dernière mesure, état, tendance et prochaine date de mesure.
+- **Tendances sur 12 mois** : non-conformités ouvertes et clôturées par mois, incidents par mois et par gravité,
+  avancement des plans d'action (correctives, revue de direction, traitement des risques : réalisées, en cours,
+  en retard).
+- Graphiques en SVG rendus par le serveur (app/services/dashboard_charts.py, partials/charts.html) : aucune
+  bibliothèque ni JavaScript, chaque segment est un lien avec infobulle, valeurs reprises en légende et dans un
+  tableau « Voir les données ». Tout l'existant du tableau de bord est conservé.
+
 ### Processus et manuel des processus, lot F des retours BFI (3.27.0)
 
 - **Processus** (menu Pilotage) : cartographie et fiches accessibles quelle que soit la norme

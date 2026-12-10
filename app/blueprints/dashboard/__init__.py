@@ -4,6 +4,7 @@ Vue d'ensemble multi-normes : préparation à la certification par norme (mise e
 preuves), points à traiter tous modules confondus, risques (matrice, priorités, plan de
 traitement), pilotage (indicateurs, objectifs, fournisseurs, exigences) et tâches de
 l'utilisateur. Calculs : app/services/readiness.py et governance.summary().
+Graphiques de pilotage et tendances sur 12 mois (3.28) : app/services/dashboard_charts.py.
 """
 from datetime import date
 
@@ -18,7 +19,7 @@ bp = Blueprint("dashboard", __name__)
 @bp.route("/tableau-de-bord")
 @login_required
 def home():
-    from app.services import governance, readiness, reminders
+    from app.services import governance, readiness, reminders, dashboard_charts
     pilot = governance.summary()
     cards = readiness.norm_cards()
     risk = readiness.risk_summary()
@@ -37,4 +38,5 @@ def home():
         pilot=pilot, late=late, late_total=sum(late.values()),
         open_incidents=Incident.query.filter(Incident.status != IncidentStatus.CLOTURE).count(),
         my_tasks=my_tasks, my_tasks_n=sum(len(i) for _, i in my_tasks), next_review=next_review,
+        charts={"pilotage": dashboard_charts.pilotage(), "tendances": dashboard_charts.tendances()},
     )
