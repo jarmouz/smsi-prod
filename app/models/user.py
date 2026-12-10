@@ -34,6 +34,12 @@ class User(UserMixin, TenantMixin, db.Model):
     must_change_password = db.Column(db.Boolean, default=False, nullable=False)
     password_changed_at = db.Column(db.DateTime, nullable=True)
     # Récapitulatif des échéances par e-mail
+    # Annuaire d'entreprise (3.30) : compte « ldap » = mot de passe et rôle gérés par l'annuaire
+    auth_source = db.Column(db.String(10), nullable=False, default="local")
+    directory_guid = db.Column(db.String(64), nullable=True, index=True)   # objectGUID (ou DN à défaut)
+    directory_login = db.Column(db.String(255), nullable=True)             # sAMAccountName / uid
+    directory_dn = db.Column(db.String(500), nullable=True)
+    directory_disabled_at = db.Column(db.DateTime, nullable=True)          # désactivé par la synchronisation
     digest_frequency = db.Column(db.String(12), default="HEBDO", nullable=False)
     last_digest_at = db.Column(db.DateTime, nullable=True)
 
@@ -42,6 +48,13 @@ class User(UserMixin, TenantMixin, db.Model):
     def set_password(self, raw):
         self.password_hash = generate_password_hash(raw)
         self.password_changed_at = datetime.utcnow()
+
+    def verify_password(self, raw):
+        """Mot de passe local, ou de l'annuaire pour un compte de l'annuaire (3.30)."""
+        if self.auth_source == "ldap":
+            from app.services import directory
+            return directory.verify(self, raw)
+        return self.check_password(raw)
 
     @property
     def mfa_enabled(self):
@@ -65,6 +78,10 @@ class User(UserMixin, TenantMixin, db.Model):
     @property
     def can_edit(self):
         return self.role in (Role.RSSI, Role.CONTRIBUTEUR) and not self.is_readonly
+
+    @property
+    def from_directory(self):
+        return self.auth_source == "ldap"
 
     @property
     def is_direction(self):

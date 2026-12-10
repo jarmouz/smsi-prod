@@ -1,0 +1,96 @@
+{% extends 'base.html' %}
+{% block title %}Annuaire de l'entreprise - {{ APP_NAME }}{% endblock %}
+{% block heading %}Annuaire de l'entreprise (Active Directory){% endblock %}
+{% block topactions %}<a href="{{ url_for('admin.users') }}" class="btn btn--ghost btn--sm">Utilisateurs</a>{% endblock %}
+{% block content %}
+<div class="detail-grid">
+  <div class="stack">
+    <form method="post" action="{{ url_for('admin.directory') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="panel">
+        <div class="panel__head"><h2>Connexion à l'annuaire</h2><div class="spacer"></div>
+          {% if d and d.enabled %}<span class="appl appl--in">Connexion par l'annuaire active</span>{% else %}<span class="appl">Inactive</span>{% endif %}</div>
+        <div class="panel__body stack">
+          <div class="field"><label for="url">Adresse du contrôleur de domaine</label>
+            <input type="text" id="url" name="url" value="{{ d.url if d else '' }}" placeholder="ldaps://dc1.entreprise.local:636" autocomplete="off">
+            <p class="muted" style="font-size:11.5px;margin:4px 0 0;">Connexion chiffrée obligatoire : <b>ldaps://</b> (port 636), ou <b>ldap://</b> (port 389) avec StartTLS.</p></div>
+          <label style="display:flex;align-items:center;gap:8px;font-size:13px;"><input type="checkbox" name="starttls" {{ 'checked' if d and d.starttls }} style="width:auto;"> StartTLS (avec une adresse ldap://)</label>
+          <div class="field"><label for="base_dn">Base de recherche</label>
+            <input type="text" id="base_dn" name="base_dn" value="{{ d.base_dn if d else '' }}" placeholder="DC=entreprise,DC=local" autocomplete="off"></div>
+          <div class="form-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+            <div class="field"><label for="bind_dn">Compte de service (lecture seule)</label>
+              <input type="text" id="bind_dn" name="bind_dn" value="{{ d.bind_dn if d else '' }}" placeholder="CN=svc-integra,OU=Services,DC=entreprise,DC=local" autocomplete="off"></div>
+            <div class="field"><label for="bind_password">Mot de passe du compte de service</label>
+              <input type="password" id="bind_password" name="bind_password" placeholder="{{ '(enregistré, chiffré : laisser vide pour le conserver)' if has_secret else '' }}" autocomplete="new-password"></div>
+          </div>
+          <div class="field"><label for="domains">Domaines de connexion</label>
+            <input type="text" id="domains" name="domains" value="{{ d.domains if d and d.domains else '' }}" placeholder="entreprise.tn, entreprise.local">
+            <p class="muted" style="font-size:11.5px;margin:4px 0 0;">Suffixes des UPN ou des e-mails : un utilisateur saisit <b>prenom.nom@entreprise.tn</b> et son mot de passe Windows.</p></div>
+          <div class="field"><label for="user_filter">Filtre des utilisateurs</label>
+            <input type="text" id="user_filter" name="user_filter" value="{{ d.user_filter if d and d.user_filter else '' }}" placeholder="{{ default_filter }}"></div>
+          <div class="field"><label for="ca_cert">Autorité de certification interne (PEM, facultatif)</label>
+            <textarea id="ca_cert" name="ca_cert" rows="3" placeholder="-----BEGIN CERTIFICATE-----" style="font-family:monospace;font-size:11px;">{{ d.ca_cert if d and d.ca_cert else '' }}</textarea>
+            <p class="muted" style="font-size:11.5px;margin:4px 0 0;">Si le certificat du contrôleur de domaine est émis par la PKI de l'entreprise (AD CS).</p></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head"><h2>Groupes de l'annuaire et rôles Integra</h2></div>
+        <div class="panel__body stack">
+          <p class="muted" style="font-size:12px;margin:0;">Chaque membre d'un groupe associé (groupes imbriqués compris) reçoit le rôle correspondant ; s'il est dans plusieurs groupes, le rôle le plus élevé l'emporte (RSSI, Direction, Contributeur, Auditeur, Lecteur). Les personnes hors de ces groupes n'ont pas accès à Integra.</p>
+          {% set rows = (d.group_map if d and d.group_map else []) + [{'dn': '', 'role': 'LECTEUR'}] * 3 %}
+          {% for m in rows %}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="text" name="group_dn" value="{{ m.dn }}" placeholder="CN=GG-Integra-Contributeurs,OU=Groupes,DC=entreprise,DC=local" aria-label="DN du groupe" style="flex:3 1 280px;min-width:0;">
+            <select name="group_role" aria-label="Rôle Integra" style="flex:1 1 150px;min-width:0;">{% for r in roles %}<option value="{{ r.value }}" {{ 'selected' if m.role == r.value }}>{{ r.label }}</option>{% endfor %}</select>
+          </div>
+          {% endfor %}
+          <p class="muted" style="font-size:11.5px;margin:0;">Videz le DN d'une ligne pour la retirer. Trois lignes vides sont proposées à chaque enregistrement.</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head"><h2>Comptes</h2></div>
+        <div class="panel__body stack" style="font-size:13px;">
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="enabled" {{ 'checked' if d and d.enabled }} style="width:auto;"> <b>Activer la connexion par l'annuaire</b></label>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="auto_create" {{ 'checked' if not d or d.auto_create }} style="width:auto;"> Créer le compte Integra à la première connexion d'un membre autorisé</label>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="deactivate_missing" {{ 'checked' if not d or d.deactivate_missing }} style="width:auto;"> Désactiver les comptes sortis des groupes ou désactivés dans l'annuaire (synchronisation)</label>
+          <label style="display:flex;align-items:center;gap:8px;"><input type="checkbox" name="auto" {{ 'checked' if d and d.auto }} style="width:auto;"> Synchroniser automatiquement chaque nuit</label>
+          <div><button class="btn btn--primary btn--sm" type="submit">Enregistrer</button></div>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <div class="stack">
+    <div class="panel">
+      <div class="panel__head"><h2>Vérifier et synchroniser</h2></div>
+      <div class="panel__body stack" style="font-size:12.5px;">
+        {% if d %}
+        <div class="meta-list">
+          <div><span>Comptes de l'annuaire</span><b>{{ n_ldap }}</b></div>
+          <div><span>Dernière synchronisation</span><b>{% if d.last_sync_at %}{{ d.last_sync_at|dt }} - {% if d.last_status == 'ok' %}<span style="color:var(--green-700);">{{ d.last_summary }}</span>{% else %}<span style="color:var(--red-600);">{{ d.last_summary }}</span>{% endif %}{% else %}jamais{% endif %}</b></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <form method="post" action="{{ url_for('admin.directory_test') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--subtle btn--sm" type="submit">Tester la connexion</button></form>
+          <form method="post" action="{{ url_for('admin.directory_preview') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--subtle btn--sm" type="submit">Aperçu de la synchronisation</button></form>
+        </div>
+        {% else %}<p class="muted" style="margin:0;">Enregistrez d'abord les paramètres.</p>{% endif %}
+      </div>
+    </div>
+    <div class="panel">
+      <div class="panel__head"><h2>À savoir</h2></div>
+      <div class="panel__body" style="font-size:12.5px;">
+        <ul style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px;">
+          <li>Integra ne conserve jamais le mot de passe des utilisateurs : il le fait vérifier par l'annuaire à chaque connexion.</li>
+          <li>Le compte de service n'a besoin que de la lecture de l'annuaire (un utilisateur du domaine suffit). Son mot de passe est chiffré.</li>
+          <li>Les comptes locaux restent utilisables. Un compte local <b>RSSI</b> n'est jamais rattaché à l'annuaire : il sert d'accès de secours.</li>
+          <li>Le rôle, l'état et le mot de passe d'un compte de l'annuaire se gèrent dans l'annuaire ; la double authentification d'Integra reste possible.</li>
+          <li><b>Réseau</b> : Integra doit joindre un contrôleur de domaine. {% if allow_private %}Cette installation autorise les adresses du réseau interne.{% else %}Cette installation n'autorise que des adresses publiques : installez Integra sur site, reliez-le par VPN (l'administrateur de la plateforme active alors CONNECTORS_ALLOW_PRIVATE=1), ou publiez LDAPS en le limitant à l'adresse d'Integra.{% endif %}</li>
+          <li>Synchronisation nocturne : tâche planifiée <code>flask sync-directory</code>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

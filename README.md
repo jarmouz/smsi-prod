@@ -378,6 +378,23 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Annuaire de l'entreprise (Active Directory) et GLPI enrichi (3.30.0)
+
+- **Annuaire AD / LDAP** (Administration > Annuaire de l'entreprise, RSSI) : connexion avec le mot de passe
+  Windows (UPN ou e-mail), vérifié par l'annuaire à chaque connexion et jamais conservé ; rôles déduits des groupes
+  associés (groupes imbriqués compris, le plus élevé l'emporte) ; compte créé à la première connexion ;
+  synchronisation (aperçu puis application, ou chaque nuit par `flask sync-directory`) qui crée, met à jour,
+  rattache les comptes locaux de même e-mail et désactive les comptes sortis des groupes ou désactivés dans l'AD.
+  Un compte local RSSI n'est jamais rattaché (accès de secours). TLS obligatoire (LDAPS ou StartTLS), autorité de
+  certification interne possible, compte de service chiffré, filtres LDAP échappés. Réseau : Integra doit joindre
+  un contrôleur de domaine (installation sur site, VPN avec CONNECTORS_ALLOW_PRIVATE=1, ou LDAPS publié et filtré).
+  Rôle, mot de passe et état d'un compte de l'annuaire ne se modifient pas dans Integra ; la double
+  authentification reste possible (app/services/directory.py, dépendance ldap3).
+- **GLPI** : types au choix (ordinateurs, réseau, imprimantes, téléphones, écrans, périphériques, logiciels,
+  applications), entité de départ avec ses sous-entités, autorité de certification interne, description avec
+  fabricant, modèle, n° de série et d'inventaire, détenteur reconnu par son identifiant Windows ou le champ
+  contact, message clair si le profil GLPI n'a pas le droit de lire un type.
+
 ### Rôles : Contributeur limité à son périmètre, rôle Direction et vue direction (3.29.0)
 
 - **Contributeur limité à son périmètre** (réglage « Limiter chaque contributeur », Administration > Paramètres,

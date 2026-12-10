@@ -13,6 +13,7 @@
       {% for p in kind.params %}
       <div class="field"><label>{{ p.label }}{{ ' *' if p.required }}</label>
         {% if p.secret %}<input type="password" name="{{ p.key }}" autocomplete="new-password" {% if c %}placeholder="Laisser vide pour conserver"{% endif %}>
+        {% elif p.multiline %}<textarea name="{{ p.key }}" rows="3" style="font-family:monospace;font-size:11px;">{{ (c.config or {}).get(p.key, '') if c else '' }}</textarea>
         {% else %}<input type="text" name="{{ p.key }}" value="{{ (c.config or {}).get(p.key, '') if c else '' }}">{% endif %}
         {% if p.hint %}<div class="hint">{{ p.hint }}</div>{% endif %}</div>
       {% endfor %}

@@ -231,6 +231,13 @@ UPGRADE_DDL = [
     "JOIN qms_processes p ON p.id = l.process_id "
     "WHERE NOT EXISTS (SELECT 1 FROM process_interactions i WHERE i.source_id = l.process_id AND i.target_id = l.next_id)",
     "DELETE FROM qms_process_links",
+    # 3.30 : annuaire d'entreprise (AD / LDAP)
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS auth_source VARCHAR(10) NOT NULL DEFAULT 'local'",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS directory_guid VARCHAR(64) NULL",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS directory_login VARCHAR(255) NULL",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS directory_dn VARCHAR(500) NULL",
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS directory_disabled_at TIMESTAMP NULL",
+    "CREATE INDEX IF NOT EXISTS ix_users_directory_guid ON users (directory_guid)",
 ]
 
 # Tables rattachées à une organisation (voir TenantMixin)
@@ -440,6 +447,14 @@ def register_seed_command(app):
         """Lance les connecteurs en mode automatique (à planifier chaque nuit par cron)."""
         from app.services import connectors
         stats = connectors.run_scheduled(log=click.echo, org_slug=org_slug)
+        click.echo(f"{datetime.utcnow():%Y-%m-%d %H:%M} UTC - " + ", ".join(f"{k} : {v}" for k, v in stats.items()))
+
+    @app.cli.command("sync-directory")
+    @click.option("--org", "org_slug", default=None, help="Limiter à une organisation (slug).")
+    def sync_directory(org_slug):
+        """Synchronise les annuaires d'entreprise en mode automatique (à planifier chaque nuit par cron)."""
+        from app.services import directory
+        stats = directory.run_scheduled(log=click.echo, org_slug=org_slug)
         click.echo(f"{datetime.utcnow():%Y-%m-%d %H:%M} UTC - " + ", ".join(f"{k} : {v}" for k, v in stats.items()))
 
     @app.cli.command("make-superadmin")

@@ -120,6 +120,7 @@ MATRIX = [
     ]),
     ("Administration", [
         ("Gérer les utilisateurs et leurs rôles", _RSSI),
+        ("Relier l'annuaire de l'entreprise (Active Directory) : groupes et rôles, synchronisation", _RSSI),
         ("Paramètres : messagerie, double authentification obligatoire, déconnexion après inactivité, "
          "non-conformité automatique des indicateurs hors cible", _RSSI),
         ("Critères de risque, référentiels actifs, rappels, assistant IA", _RSSI),
@@ -131,6 +132,8 @@ MATRIX = [
 
 NOTES = [
     "Un compte « lecture seule » (démonstration) ne peut rien modifier, quel que soit son rôle.",
+    "Un compte de l'annuaire de l'entreprise reçoit son rôle de ses groupes (Active Directory) : il ne se modifie "
+    "pas dans Integra.",
     "Le super-administrateur de la plateforme gère les organisations ; dans une organisation, il dispose des droits de son propre rôle.",
     "Un contributeur modifie les objets opérationnels de toute l'organisation, sauf les processus, objectifs et "
     "indicateurs, limités à son périmètre (réglage « Limiter chaque contributeur » dans Administration > "

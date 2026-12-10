@@ -41,6 +41,7 @@ class Param:
     secret: bool = False
     required: bool = True
     hint: str = ""
+    multiline: bool = False
 
 
 @dataclass
@@ -93,11 +94,38 @@ def check_url(url):
             raise ConnectorError(f"Adresse interne refusée : {p.hostname}.")
 
 
+class CaBundle:
+    """Autorité de certification interne (PEM) écrite le temps d'une synchronisation : `verify` de requests."""
+    def __init__(self, pem):
+        self.pem, self.path = (pem or "").strip(), None
+
+    def __enter__(self):
+        if not self.pem:
+            return True
+        if "BEGIN CERTIFICATE" not in self.pem:
+            raise ConnectorError("Certificat de l'autorité : format PEM attendu (-----BEGIN CERTIFICATE-----).")
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".pem", delete=False) as f:
+            f.write(self.pem + "\n")
+            self.path = f.name
+        return self.path
+
+    def __exit__(self, *exc):
+        if self.path:
+            import os
+            try:
+                os.unlink(self.path)
+            except OSError:
+                pass
+
+
 def call(label, method, url, **kw):
     """Requête HTTP sans redirection ; attend brièvement en cas de limitation de débit par la source."""
     for attempt in range(4):
         try:
             r = requests.request(method, url, timeout=HTTP_TIMEOUT, allow_redirects=False, **kw)
+        except requests.exceptions.SSLError:
+            raise ConnectorError(f"{label} : certificat non reconnu. Collez l'autorité de certification interne (PEM).")
         except requests.RequestException as e:
             raise ConnectorError(f"{label} injoignable ({e.__class__.__name__}).")
         if r.status_code in (429, 503) and attempt < 3:
@@ -140,6 +168,8 @@ def _people():
         by_email[email] = u
         by_name.setdefault(importer.norm(u.name), []).append(u)
         by_local.setdefault(email.split("@")[0], []).append(u)
+        if u.directory_login and u.directory_login.lower() != email.split("@")[0]:   # identifiant Windows (3.30)
+            by_local.setdefault(u.directory_login.lower(), []).append(u)
     return by_email, by_name, by_local
 
 

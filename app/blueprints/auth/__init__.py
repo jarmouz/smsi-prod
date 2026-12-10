@@ -55,6 +55,25 @@ def login():
             flash("Trop de tentatives. Compte temporairement verrouillé, réessayez plus tard.", "danger")
             return render_template("auth/login.html")
 
+        # Annuaire d'entreprise (3.30) : comptes de l'annuaire, ou première connexion d'un membre autorisé
+        if user is None or user.auth_source == "ldap":
+            from app.services import directory
+            du, msg = directory.authenticate(email, password)
+            if du is not None and du.is_active_flag:
+                if not (du.organization.is_active or du.is_superadmin):
+                    flash("Votre organisation est désactivée. Contactez l'administrateur de la plateforme.", "danger")
+                    return render_template("auth/login.html")
+                if du.mfa_enabled:
+                    session[MFA_PENDING] = {"uid": du.id, "remember": False,
+                                            "next": request.args.get("next"), "at": int(time.time())}
+                    return redirect(url_for("auth.mfa"))
+                return _complete_login(du, False, request.args.get("next"), "annuaire de l'entreprise")
+            target = du or user
+            if target is not None:
+                _fail(target, msg or "Mot de passe de l'annuaire refusé")
+            flash(msg or ("Compte désactivé dans Integra." if du is not None else "Identifiants incorrects."), "danger")
+            return render_template("auth/login.html")
+
         if user and user.is_active_flag and user.check_password(password):
             if not (user.organization.is_active or user.is_superadmin):
                 flash("Votre organisation est désactivée. Contactez l'administrateur de la plateforme.", "danger")

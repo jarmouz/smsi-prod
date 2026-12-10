@@ -55,7 +55,9 @@ def roles():
 def change_password():
     current = request.form.get("current") or ""
     new = request.form.get("new") or ""
-    if not current_user.check_password(current):
+    if current_user.from_directory:
+        flash("Votre mot de passe est celui de l'annuaire de l'entreprise : changez-le sous Windows.", "warning")
+    elif not current_user.check_password(current):
         flash("Mot de passe actuel incorrect.", "danger")
     elif new != (request.form.get("confirm") or ""):
         flash("La confirmation ne correspond pas au nouveau mot de passe.", "danger")
@@ -124,7 +126,7 @@ def mfa_disable():
     if mfa_required_for(current_user):
         flash("Votre organisation exige la double authentification : elle ne peut pas être désactivée.", "warning")
         return redirect(url_for("account.home"))
-    if not current_user.check_password(request.form.get("password") or "") or \
+    if not current_user.verify_password(request.form.get("password") or "") or \
             totp.verify(current_user.totp_secret, request.form.get("code"), current_user.totp_last_step) is None:
         flash("Mot de passe ou code invalide.", "danger")
         return redirect(url_for("account.home"))

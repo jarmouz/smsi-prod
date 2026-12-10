@@ -165,6 +165,7 @@
       {% if current_user.role.value == 'RSSI' %}
       {{ nav_group('admin', 'Administration', [
         ('admin.users', 'users', 'Utilisateurs'),
+        ('admin.directory', 'people', "Annuaire de l'entreprise"),
         ('admin.settings_page', 'cog', 'Paramètres'),
         ('admin.frameworks_page', 'layers', 'Référentiels'),
         ('admin.risk_criteria_page', 'alert', 'Critères de risque'),

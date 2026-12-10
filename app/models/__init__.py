@@ -21,6 +21,7 @@ from app.models.evidence import (Document, DocumentVersion, Evidence, PolicyAcce
 from app.models.trust import TrustRequest
 from app.models.api_token import ApiToken
 from app.models.connector import Connector, ConnectorRun
+from app.models.directory import Directory
 from app.models.attachment import Attachment
 from app.models.asset import Asset, Incident, AwarenessAction
 from app.models.activity import ActivityLog
@@ -44,7 +45,7 @@ from app.models.operations import (
 __all__ = [
     "Role", "Theme", "ControlStatus", "Treatment", "RiskStatus",
     "AuditStatus", "FindingType", "ActionStatus", "DocStatus", "DocType", "ReviewStatus",
-    "Organization", "TenantMixin", "User", "Setting",
+    "Organization", "TenantMixin", "User", "Setting", "Directory",
     "Framework", "FrameworkItem", "ItemMapping", "OrgFramework", "FrameworkLink", "ISO27001", "Control", "risk_controls", "evidence_controls",
     "Risk", "RiskAction", "RiskActionStatus", "RiskLink", "Audit", "Finding", "CorrectiveAction",
     "ManagementReview", "ReviewAction", "Document", "PolicyAcceptance", "DocumentCategory", "DocumentDiffusion", "TrustRequest", "DocumentVersion", "Evidence", "Attachment", "Asset", "Incident", "AwarenessAction", "ActivityLog",

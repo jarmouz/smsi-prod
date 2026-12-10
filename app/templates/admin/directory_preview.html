@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+{% block title %}Aperçu de la synchronisation - {{ APP_NAME }}{% endblock %}
+{% block heading %}Aperçu de la synchronisation de l'annuaire{% endblock %}
+{% block topactions %}<a href="{{ url_for('admin.directory') }}" class="btn btn--ghost btn--sm">Retour</a>{% endblock %}
+{% block content %}
+<div class="panel">
+  <div class="panel__head"><h2>Résultat prévu</h2><div class="spacer"></div><span class="muted" style="font-size:12px;">{{ summary }} · rien n'est encore modifié</span></div>
+  <div class="panel__body stack" style="font-size:12.5px;">
+    {% for key, title in [('create', 'Comptes créés'), ('adopt', "Comptes locaux rattachés à l'annuaire"), ('update', 'Comptes mis à jour'), ('reactivate', 'Comptes réactivés'), ('deactivate', 'Comptes désactivés'), ('conflict', 'Non traités')] %}
+    {% if res[key] %}
+    <div><div class="section-title" style="margin:0 0 4px;">{{ title }} <span class="muted" style="font-weight:500;">· {{ res[key]|length }}</span></div>
+      <ul style="margin:0;padding-left:18px;columns:2;column-gap:28px;">{% for x in res[key][:200] %}<li>{{ x }}</li>{% endfor %}</ul>
+      {% if res[key]|length > 200 %}<div class="muted">… et {{ res[key]|length - 200 }} autre(s)</div>{% endif %}</div>
+    {% endif %}
+    {% endfor %}
+    <div class="muted">{{ res.same }} compte(s) inchangé(s) ; {{ res.ignored }} personne(s) de l'annuaire hors des groupes associés ou désactivée(s), ignorée(s).</div>
+    <form method="post" action="{{ url_for('admin.directory_sync') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn--primary btn--sm" type="submit">Appliquer la synchronisation</button></form>
+  </div>
+</div>
+{% endblock %}

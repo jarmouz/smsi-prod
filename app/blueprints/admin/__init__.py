@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from flask import Blueprint, make_response, render_template, request, redirect, url_for, flash, abort
+from flask import Blueprint, make_response, render_template, request, redirect, url_for, flash, abort, current_app
 from flask_login import login_required, current_user
 
 from app.extensions import db
@@ -71,6 +71,10 @@ def update_user(user_id):
     u = db.session.get(User, user_id) or abort(404)
     u.name = (request.form.get("name") or u.name).strip()
     u.job_title = (request.form.get("job_title") or "").strip() or None
+    if u.from_directory:            # rôle et mot de passe gérés par l'annuaire (3.30)
+        db.session.commit()
+        flash(f"{u.name} mis à jour (rôle et mot de passe gérés par l'annuaire).", "success")
+        return redirect(url_for("admin.users"))
     try:
         u.role = Role(request.form.get("role"))
     except ValueError:
@@ -98,6 +102,13 @@ def reset_access(user_id):
     from app.services import totp
     from app.services.audit_trail import log_event
     u = db.session.get(User, user_id) or abort(404)
+    if u.from_directory:            # mot de passe de l'annuaire : seule la double authentification est remise à zéro
+        u.totp_secret = u.totp_last_step = u.recovery_codes = None
+        u.reset_failures()
+        db.session.commit()
+        log_event("mfa", "Double authentification réinitialisée par l'administrateur (compte de l'annuaire)", entity=u)
+        flash(f"Double authentification de {u.name} réinitialisée ; son mot de passe reste celui de l'annuaire.", "success")
+        return redirect(url_for("admin.users"))
     temp = totp.temporary_password()
     u.set_password(temp)
     u.must_change_password = True
@@ -118,6 +129,7 @@ def toggle_user(user_id):
         flash("Vous ne pouvez pas vous désactiver vous-même.", "warning")
     else:
         u.is_active_flag = not u.is_active_flag
+        u.directory_disabled_at = None      # décision manuelle : la synchronisation ne la renverse pas
         db.session.commit()
         flash(f"{u.name} : {'activé' if u.is_active_flag else 'désactivé'}.", "success")
         if not u.is_active_flag:
@@ -614,3 +626,103 @@ def frameworks_page():
                      "n_controls": len([i for i in fw.items if i.kind == "control"]),
                      "n_clauses": len([i for i in fw.items if i.kind == "clause"])})
     return render_template("admin/frameworks.html", rows=rows)
+
+
+# --- Annuaire de l'entreprise : Active Directory / LDAP (3.30) -------------------------------
+def _dir_form(d):
+    from app.services import directory as dir_svc
+    f = request.form
+    d.url = (f.get("url") or "").strip()[:255]
+    d.starttls = bool(f.get("starttls"))
+    d.base_dn = (f.get("base_dn") or "").strip()[:500]
+    d.bind_dn = (f.get("bind_dn") or "").strip()[:500]
+    d.user_filter = (f.get("user_filter") or "").strip()[:500] or None
+    d.domains = ",".join(x.strip().lower().lstrip("@") for x in (f.get("domains") or "").replace(";", ",").split(",")
+                         if x.strip())[:500] or None
+    d.ca_cert = (f.get("ca_cert") or "").strip() or None
+    d.auto_create = bool(f.get("auto_create"))
+    d.deactivate_missing = bool(f.get("deactivate_missing"))
+    d.auto = bool(f.get("auto"))
+    rows = []
+    for dn, role in zip(f.getlist("group_dn"), f.getlist("group_role")):
+        dn = (dn or "").strip()[:500]
+        if dn and role in Role.__members__:
+            rows.append({"dn": dn, "role": role})
+    d.group_map = rows
+    if f.get("bind_password"):
+        dir_svc.set_secret(d, f.get("bind_password"))
+    if d.ca_cert and "BEGIN CERTIFICATE" not in d.ca_cert:
+        return "Le certificat doit être au format PEM (-----BEGIN CERTIFICATE-----)."
+    if bool(f.get("enabled")) and not (d.url and d.base_dn and d.bind_dn and d.secret_enc and rows and d.domain_list()):
+        return ("Pour activer la connexion par l'annuaire : adresse, base de recherche, compte de service et son mot de "
+                "passe, au moins un groupe associé et au moins un domaine.")
+    d.enabled = bool(f.get("enabled"))
+    return None
+
+
+@bp.route("/annuaire", methods=["GET", "POST"])
+@rssi_required
+def directory():
+    from app.models import Directory
+    from app.services import directory as dir_svc
+    from app.services.audit_trail import log_event
+    d = dir_svc.get()
+    if request.method == "POST":
+        if d is None:
+            d = Directory()
+            db.session.add(d)
+        err = _dir_form(d)
+        if err:
+            flash(err, "danger")
+            d.enabled = False
+        db.session.commit()
+        log_event("settings", f"Annuaire de l'entreprise : paramètres enregistrés (connexion "
+                              f"{'activée' if d.enabled else 'désactivée'}, {len(d.group_map or [])} groupe(s) associé(s))")
+        if not err:
+            flash("Paramètres de l'annuaire enregistrés.", "success")
+        return redirect(url_for("admin.directory"))
+    from app.models import User
+    n_ldap = User.query.filter_by(auth_source="ldap").count()
+    return render_template("admin/directory.html", d=d, Role=Role, roles=dir_svc.ROLE_ORDER,
+                           has_secret=bool(d and d.secret_enc), default_filter=dir_svc.DEFAULT_FILTER, n_ldap=n_ldap,
+                           allow_private=bool(current_app.config.get("CONNECTORS_ALLOW_PRIVATE")))
+
+
+@bp.route("/annuaire/tester", methods=["POST"])
+@rssi_required
+def directory_test():
+    from app.services import directory as dir_svc
+    d = dir_svc.get() or abort(404)
+    try:
+        total, allowed = dir_svc.test(d)
+        flash(f"Connexion réussie : {total} utilisateur(s) lu(s), dont {allowed} membre(s) actif(s) d'un groupe associé.",
+              "success")
+    except dir_svc.DirectoryError as e:
+        flash(str(e), "danger")
+    return redirect(url_for("admin.directory"))
+
+
+@bp.route("/annuaire/apercu", methods=["POST"])
+@rssi_required
+def directory_preview():
+    from app.services import directory as dir_svc
+    d = dir_svc.get() or abort(404)
+    try:
+        res = dir_svc.sync(d, apply=False)
+    except dir_svc.DirectoryError as e:
+        flash(str(e), "danger")
+        return redirect(url_for("admin.directory"))
+    return render_template("admin/directory_preview.html", d=dir_svc.get(), res=res, summary=dir_svc.summary(res))
+
+
+@bp.route("/annuaire/synchroniser", methods=["POST"])
+@rssi_required
+def directory_sync():
+    from app.services import directory as dir_svc
+    d = dir_svc.get() or abort(404)
+    try:
+        res = dir_svc.sync(d, apply=True)
+        flash(f"Annuaire synchronisé : {dir_svc.summary(res)}.", "success")
+    except dir_svc.DirectoryError as e:
+        flash(str(e), "danger")
+    return redirect(url_for("admin.directory"))
