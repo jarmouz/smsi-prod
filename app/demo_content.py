@@ -19,7 +19,7 @@ DOMAIN = "fictivia.demo"   # domaine non délégué : aucun e-mail ne peut parti
 # clé -> (prénom nom, rôle, fonction)
 USERS = {
     "rssi":  ("Leïla Ben Salah", "RSSI", "RSSI - Responsable SMSI"),
-    "dg":    ("Nabil Mansour", "LECTEUR", "Directeur général"),
+    "dg":    ("Nabil Mansour", "DIRECTION", "Directeur général"),
     "dsi":   ("Karim Trabelsi", "CONTRIBUTEUR", "Directeur des systèmes d'information"),
     "infra": ("Youssef Haddad", "CONTRIBUTEUR", "Responsable infrastructure & cloud"),
     "dev":   ("Mehdi Chaabane", "CONTRIBUTEUR", "Responsable développement (CTO adjoint)"),

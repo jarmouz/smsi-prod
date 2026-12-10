@@ -16,7 +16,8 @@ from app.models.quality import (QmsProcess, ProcessInteraction, ProcessType, Qms
                                 ComplaintStatus, ComplaintSeverity)
 from app.services import attachments as att_svc
 from app.services import frameworks as fw_svc
-from app.services.access import editor_required
+from app.services.access import editor_required, rssi_required
+from app.services import scope
 from app.services.refs import next_ref
 
 bp = Blueprint("quality", __name__, url_prefix="/qualite")
@@ -99,7 +100,10 @@ def process_create():
 @bp.route("/processus/<int:pid>/modifier", methods=["GET", "POST"])
 @editor_required
 def process_edit(pid):
-    return _process_form(db.session.get(QmsProcess, pid) or abort(404))
+    p = db.session.get(QmsProcess, pid) or abort(404)
+    if not scope.own_process(p):
+        abort(403)
+    return _process_form(p)
 
 
 def _process_form(p):
@@ -118,6 +122,11 @@ def _process_form(p):
             p.process_type = ProcessType(request.form.get("process_type", "REALISATION"))
             p.status = QmsProcessStatus(request.form.get("status", "ACTIF"))
             p.pilot_id = request.form.get("pilot_id", type=int) or None
+            if not scope.own_process(p):
+                db.session.rollback()
+                flash("En tant que contributeur, vous ne gérez que les processus dont vous êtes le pilote : "
+                      "désignez-vous comme pilote ou demandez au RSSI.", "danger")
+                return redirect(request.url)
             p.sort_order = request.form.get("sort_order", type=int) or 0
             p.last_review = _date(request.form.get("last_review"))
             p.next_review = _date(request.form.get("next_review")) or (
@@ -155,6 +164,8 @@ def interaction_add():
     element = (request.form.get("element") or "").strip()[:300] or None
     if src is None or tgt is None or src.id == tgt.id:
         flash("Choisissez deux processus différents.", "danger")
+    elif not (scope.own_process(src) or scope.own_process(tgt)):
+        flash("Vous ne pouvez décrire que les interactions de vos propres processus.", "danger")
     else:
         it = ProcessInteraction.query.filter_by(source_id=src.id, target_id=tgt.id).first()
         if it is None:
@@ -172,6 +183,8 @@ def interaction_add():
 @editor_required
 def interaction_delete(iid):
     it = db.session.get(ProcessInteraction, iid) or abort(404)
+    if not (scope.own_process(it.source) or scope.own_process(it.target)):
+        abort(403)
     db.session.delete(it)
     db.session.commit()
     flash("Interaction supprimée.", "success")
@@ -211,6 +224,8 @@ def _upload(kind, entity_id, back):
 @editor_required
 def map_upload():
     from app.services.tenancy import current_org_id
+    if scope.scoped():
+        abort(403)
     return _upload(MAP_FILE, current_org_id(), url_for("quality.index") + "#cartographie")
 
 
@@ -218,6 +233,8 @@ def map_upload():
 @editor_required
 def flow_upload(pid):
     p = db.session.get(QmsProcess, pid) or abort(404)
+    if not scope.own_process(p):
+        abort(403)
     return _upload(FLOW_FILE, p.id, url_for("quality.process_detail", pid=p.id) + "#logigramme")
 
 
@@ -250,6 +267,8 @@ def schema_delete(kind, att_id):
     if kind not in (MAP_FILE, FLOW_FILE):
         abort(404)
     att = _own_file(att_id, kind)
+    if scope.scoped() and (kind == MAP_FILE or not scope.own_process(db.session.get(QmsProcess, att.entity_id))):
+        abort(403)
     back = (url_for("quality.index") + "#cartographie" if kind == MAP_FILE
             else url_for("quality.process_detail", pid=att.entity_id) + "#logigramme")
     att_svc.delete_attachment(att)

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% block title %}Revue de direction - {{ APP_NAME }}{% endblock %}
 {% block heading %}Revue de direction{% endblock %}
-{% block topactions %}{% if current_user.role.value == 'RSSI' %}<a href="{{ url_for('reviews.create') }}" class="btn btn--primary btn--sm">+ Nouvelle revue</a>{% endif %}{% endblock %}
+{% block topactions %}{% if current_user.can_review %}<a href="{{ url_for('reviews.create') }}" class="btn btn--primary btn--sm">+ Nouvelle revue</a>{% endif %}{% endblock %}
 
 {% block content %}
 <div class="panel">

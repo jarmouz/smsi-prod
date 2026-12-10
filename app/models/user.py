@@ -67,6 +67,15 @@ class User(UserMixin, TenantMixin, db.Model):
         return self.role in (Role.RSSI, Role.CONTRIBUTEUR) and not self.is_readonly
 
     @property
+    def is_direction(self):
+        return self.role == Role.DIRECTION
+
+    @property
+    def can_review(self):
+        """Revue de direction (9.3) : la tenir, la modifier, en arrêter les décisions : RSSI ou Direction."""
+        return self.role in (Role.RSSI, Role.DIRECTION) and not self.is_readonly
+
+    @property
     def can_view_platform(self):
         """Console Plateforme : super-admin, ou administrateur en lecture seule
         (limité à sa propre organisation)."""

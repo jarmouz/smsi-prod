@@ -2,7 +2,7 @@
 {% from 'partials/macros.html' import attachments_panel, history_panel with context %}
 {% block title %}{{ p.ref }} - {{ APP_NAME }}{% endblock %}
 {% block heading %}{{ p.ref }} - {{ p.name }}{% endblock %}
-{% block topactions %}<a href="{{ url_for('quality.index') }}" class="btn btn--ghost btn--sm">Retour</a>{% if current_user.can_edit %}<a href="{{ url_for('quality.process_edit', pid=p.id) }}" class="btn btn--primary btn--sm">Modifier</a>{% endif %}{% endblock %}
+{% block topactions %}<a href="{{ url_for('quality.index') }}" class="btn btn--ghost btn--sm">Retour</a>{% if own_process(p) %}<a href="{{ url_for('quality.process_edit', pid=p.id) }}" class="btn btn--primary btn--sm">Modifier</a>{% endif %}{% endblock %}
 {% block content %}
 {% if p.gaps %}<div class="flash flash--warning" style="margin:0 0 14px;">Points à traiter : {{ p.gaps|join(', ') }}.</div>{% endif %}
 <div class="detail-grid">
@@ -34,9 +34,9 @@
         {% elif f.ext == 'pdf' %}<iframe class="org-chart org-chart--pdf" src="{{ url_for('quality.schema_preview', kind='logigramme', att_id=f.id) }}" title="Logigramme du processus {{ p.ref }}"></iframe>
         {% else %}<p style="font-size:12.5px;margin:0;"><span class="filetag filetag--{{ f.ext }}">{{ f.ext }}</span> <a href="{{ url_for('attachments.download', att_id=f.id) }}">{{ f.filename }}</a> <span class="muted">: à télécharger (déposez une image ou un PDF pour l'afficher ici).</span></p>{% endif %}
         {% if flows|length > 1 %}<details><summary class="muted" style="font-size:12px;cursor:pointer;">Versions précédentes ({{ flows|length - 1 }})</summary>{% for a in flows[1:] %}<div style="font-size:12.5px;"><a href="{{ url_for('attachments.download', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">{{ a.uploaded_at|d }}</span></div>{% endfor %}</details>{% endif %}
-        {% if current_user.can_edit %}<form method="post" action="{{ url_for('quality.schema_delete', kind='logigramme', att_id=f.id) }}" onsubmit="return confirm('Supprimer ce logigramme ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer cette version</button></form>{% endif %}
+        {% if own_process(p) %}<form method="post" action="{{ url_for('quality.schema_delete', kind='logigramme', att_id=f.id) }}" onsubmit="return confirm('Supprimer ce logigramme ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer cette version</button></form>{% endif %}
       {% else %}<p class="muted" style="font-size:12.5px;margin:0;">Aucun logigramme.</p>{% endif %}
-      {% if current_user.can_edit %}<form method="post" action="{{ url_for('quality.flow_upload', pid=p.id) }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;">
+      {% if own_process(p) %}<form method="post" action="{{ url_for('quality.flow_upload', pid=p.id) }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <input type="file" name="file" required aria-label="Fichier du logigramme" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.vsdx,.vsd,.pptx,.ppt,.docx,.xlsx,.drawio,.bpmn" style="flex:1 1 200px;min-width:0;font-size:12.5px;">
         <button class="btn btn--subtle btn--sm" type="submit">{{ 'Remplacer' if flows else 'Déposer' }} le logigramme</button></form>{% endif %}
@@ -48,7 +48,7 @@
         {% for it in outgoing %}<tr><td class="muted" style="font-size:12px;">Alimente</td><td><a href="{{ url_for('quality.process_detail', pid=it.target.id) }}">{{ it.target.ref }} {{ it.target.name }}</a></td><td style="font-size:12.5px;">{{ it.element or '-' }}</td></tr>{% endfor %}
         {% if not incoming and not outgoing %}<tr><td colspan="3" class="muted" style="padding:12px 16px;font-size:12.5px;">Aucune interaction décrite.</td></tr>{% endif %}
       </tbody></table></div></div></div>
-    {{ attachments_panel('qmsprocess', p.id, attachments, current_user.can_edit) }}
+    {{ attachments_panel('qmsprocess', p.id, attachments, own_process(p)) }}
   </div>
   <div class="stack">
     <div class="panel"><div class="panel__head"><h2>Suivi</h2></div><div class="panel__body"><div class="meta-list">

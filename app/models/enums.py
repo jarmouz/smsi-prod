@@ -3,6 +3,7 @@ import enum
 
 class Role(str, enum.Enum):
     RSSI = "RSSI"
+    DIRECTION = "DIRECTION"
     CONTRIBUTEUR = "CONTRIBUTEUR"
     AUDITEUR = "AUDITEUR"
     LECTEUR = "LECTEUR"
@@ -11,6 +12,7 @@ class Role(str, enum.Enum):
     def label(self):
         return {
             "RSSI": "RSSI / Responsable SMSI",
+            "DIRECTION": "Direction (leadership)",
             "CONTRIBUTEUR": "Contributeur",
             "AUDITEUR": "Auditeur interne",
             "LECTEUR": "Lecteur",

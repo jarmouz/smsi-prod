@@ -12,7 +12,7 @@
     <div class="field"><label>Ce qui sera fait (6.2 f)</label><textarea name="actions" rows="2">{{ o.actions if o else '' }}</textarea></div>
     <div class="field"><label>Ressources requises (6.2 g)</label><textarea name="resources" rows="2">{{ o.resources if o else '' }}</textarea></div>
     <div class="form-grid">
-      <div class="field"><label>Responsable (6.2 h)</label><select name="owner_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if o and o.owner_id==u.id }}>{{ u.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Responsable (6.2 h)</label><select name="owner_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if (o and o.owner_id==u.id) or (not o and scope_limited() and u.id == current_user.id) }}>{{ u.name }}</option>{% endfor %}</select></div>
       <div class="field"><label>Échéance de l'objectif : date d'atteinte visée (6.2 i)</label><input type="date" name="due_date" value="{{ o.due_date.isoformat() if o and o.due_date else '' }}"></div>
     </div>
     <div class="field"><label>Évaluation des résultats (6.2 j)</label><textarea name="evaluation" rows="2" placeholder="Ex. indicateur KPI-003 mesuré chaque trimestre, analysé en comité sécurité">{{ o.evaluation if o else '' }}</textarea></div>

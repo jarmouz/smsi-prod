@@ -9,6 +9,7 @@ from app.models import (Objective, Indicator, Measurement, Control, User, Object
                         GapDecision, add_period)
 from app.services import indicator_alerts as gaps_svc
 from app.services.access import editor_required
+from app.services import scope
 from app.services.refs import next_ref
 
 from app.services import frameworks as fw_svc
@@ -73,7 +74,10 @@ def create():
 @bp.route("/<int:obj_id>/modifier", methods=["GET", "POST"])
 @editor_required
 def edit(obj_id):
-    return _objective_form(db.session.get(Objective, obj_id) or abort(404))
+    o = db.session.get(Objective, obj_id) or abort(404)
+    if not scope.own_objective(o):
+        abort(403)
+    return _objective_form(o)
 
 
 def _objective_form(o):
@@ -89,6 +93,11 @@ def _objective_form(o):
             for f in ("description", "actions", "resources", "evaluation"):
                 setattr(o, f, request.form.get(f))
             o.owner_id = request.form.get("owner_id", type=int) or None
+            if not scope.own_objective(o):
+                db.session.rollback()
+                flash("En tant que contributeur, vous ne gérez que les objectifs dont vous êtes responsable : "
+                      "désignez-vous comme responsable ou demandez au RSSI.", "danger")
+                return redirect(request.url)
             o.due_date = _date(request.form.get("due_date"))
             o.status = ObjectiveStatus(request.form.get("status", "EN_COURS"))
             db.session.flush()
@@ -109,7 +118,10 @@ def create_indicator():
 @bp.route("/indicateurs/<int:ind_id>/modifier", methods=["GET", "POST"])
 @editor_required
 def edit_indicator(ind_id):
-    return _indicator_form(db.session.get(Indicator, ind_id) or abort(404))
+    i = db.session.get(Indicator, ind_id) or abort(404)
+    if not scope.own_indicator(i):
+        abort(403)
+    return _indicator_form(i)
 
 
 def _indicator_form(i):
@@ -149,6 +161,11 @@ def _indicator_form(i):
             i.control_id = request.form.get("control_id", type=int) or None
             i.active = bool(request.form.get("active"))
             db.session.flush()
+            if not scope.own_indicator(i):
+                db.session.rollback()
+                flash("En tant que contributeur, vous ne gérez que vos indicateurs : soyez-en le responsable ou "
+                      "l'analyste, ou rattachez-le à l'un de vos objectifs ou processus.", "danger")
+                return redirect(request.url)
             fw_svc.links_from_form(i, request.form)
             db.session.commit()
             flash(f"Indicateur {i.ref} enregistré.", "success")
@@ -172,6 +189,8 @@ def indicator(ind_id):
 @editor_required
 def add_measurement(ind_id):
     i = db.session.get(Indicator, ind_id) or abort(404)
+    if not scope.own_indicator(i):
+        abort(403)
     period = _date(request.form.get("period"))
     value = _float(request.form.get("value"))
     if period is None or value is None:
@@ -233,6 +252,8 @@ def analyze(m_id):
 @editor_required
 def delete_measurement(m_id):
     m = db.session.get(Measurement, m_id) or abort(404)
+    if not scope.own_indicator(m.indicator):
+        abort(403)
     ind_id = m.indicator_id
     db.session.delete(m)
     db.session.commit()

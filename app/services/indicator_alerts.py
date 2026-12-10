@@ -34,7 +34,8 @@ def can_analyze(user, indicator):
     """Analyse d'un écart : contributeurs et RSSI, ou toute personne désignée comme analyste."""
     if not user.is_authenticated or user.is_readonly:
         return False
-    return user.can_edit or user in indicator.analysts
+    from app.services import scope
+    return scope.own_indicator(indicator, user) or user in indicator.analysts
 
 
 def record(indicator, period, value, comment, decision, user):

@@ -9,7 +9,7 @@ from app.models import (
     ManagementReview, ReviewAction, Control, Risk, Finding, User,
     ReviewStatus, ActionStatus, ControlStatus, RiskStatus, FindingType,
 )
-from app.services.access import rssi_required, editor_required
+from app.services.access import review_required, review_action_required
 from app.services.refs import next_ref
 from app.services import attachments as att_svc
 
@@ -33,7 +33,7 @@ def index():
 
 
 @bp.route("/nouvelle", methods=["GET", "POST"])
-@rssi_required
+@review_required
 def create():
     if request.method == "POST":
         title = (request.form.get("title") or "").strip()
@@ -70,7 +70,7 @@ def detail(review_id):
 
 
 @bp.route("/<int:review_id>/modifier", methods=["GET", "POST"])
-@rssi_required
+@review_required
 def edit(review_id):
     r = db.session.get(ManagementReview, review_id) or abort(404)
     if request.method == "POST":
@@ -88,7 +88,7 @@ def edit(review_id):
 
 
 @bp.route("/<int:review_id>/action", methods=["POST"])
-@editor_required
+@review_action_required
 def add_action(review_id):
     r = db.session.get(ManagementReview, review_id) or abort(404)
     desc = (request.form.get("description") or "").strip()
@@ -103,7 +103,7 @@ def add_action(review_id):
 
 
 @bp.route("/action/<int:action_id>/statut", methods=["POST"])
-@editor_required
+@review_action_required
 def action_status(action_id):
     ac = db.session.get(ReviewAction, action_id) or abort(404)
     try:

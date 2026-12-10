@@ -200,6 +200,7 @@ def settings_page():
     from app.services import session_idle
     v["session_idle_minutes"] = session_idle.idle_minutes()
     v["indicator_auto_nc"] = settings_svc.get_bool("indicator_auto_nc", False)
+    v["contrib_scope"] = settings_svc.get_bool("contrib_scope", True)
     v["storage_backend"] = storage_svc.backend()
     v["nextcloud_url"] = settings_svc.get("app_base_url") and "" or ""  # placeholder
     from flask import current_app
@@ -237,6 +238,7 @@ def save_settings():
         "notifications_enabled": "1" if request.form.get("notifications_enabled") else "0",
         "mfa_required": "1" if request.form.get("mfa_required") else "0",
         "indicator_auto_nc": "1" if request.form.get("indicator_auto_nc") else "0",
+        "contrib_scope": "1" if request.form.get("contrib_scope") else "0",
         "app_base_url": request.form.get("app_base_url", "").strip(),
     })
     from app.services import session_idle

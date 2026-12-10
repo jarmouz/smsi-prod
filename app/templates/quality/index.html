@@ -2,7 +2,7 @@
 {% from 'partials/macros.html' import export_menu with context %}
 {% block title %}Processus - {{ APP_NAME }}{% endblock %}
 {% block heading %}Système de management et processus{% endblock %}
-{% block topactions %}{{ export_menu([('processus', 'Manuel des processus')]) }} {% if current_user.can_edit %}<a href="{{ url_for('imports.upload', kind='processus') }}" class="btn btn--subtle btn--sm">Importer des processus</a> <a href="{{ url_for('imports.upload', kind='interactions') }}" class="btn btn--subtle btn--sm">Importer des interactions</a> <a href="{{ url_for('quality.process_create') }}" class="btn btn--primary btn--sm">+ Processus</a>{% endif %}{% endblock %}
+{% block topactions %}{{ export_menu([('processus', 'Manuel des processus')]) }} {% if current_user.can_edit %}{% if not scope_limited() %}<a href="{{ url_for('imports.upload', kind='processus') }}" class="btn btn--subtle btn--sm">Importer des processus</a> <a href="{{ url_for('imports.upload', kind='interactions') }}" class="btn btn--subtle btn--sm">Importer des interactions</a> {% endif %}<a href="{{ url_for('quality.process_create') }}" class="btn btn--primary btn--sm">+ Processus</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-bottom:16px;">
   <div class="kpi kpi--total"><div class="kpi__label">Processus</div><div class="kpi__value">{{ stats.live }}</div><div class="kpi__sub">en vigueur ou en définition</div></div>
@@ -40,7 +40,7 @@
       {% else %}<p style="font-size:12.5px;margin:0;"><span class="filetag filetag--{{ m.ext }}">{{ m.ext }}</span> <a href="{{ url_for('attachments.download', att_id=m.id) }}">{{ m.filename }}</a> <span class="muted">: à télécharger (déposez une image ou un PDF pour l'afficher ici).</span></p>{% endif %}
       {% if maps|length > 1 %}<details><summary class="muted" style="font-size:12px;cursor:pointer;">Versions précédentes ({{ maps|length - 1 }})</summary>{% for a in maps[1:] %}<div style="font-size:12.5px;"><a href="{{ url_for('attachments.download', att_id=a.id) }}">{{ a.filename }}</a> <span class="muted">{{ a.uploaded_at|d }}</span>{% if current_user.can_edit %} <form method="post" action="{{ url_for('quality.schema_delete', kind='cartographie', att_id=a.id) }}" style="display:inline;" onsubmit="return confirm('Supprimer cette version ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit">Supprimer</button></form>{% endif %}</div>{% endfor %}</details>{% endif %}
     {% else %}<p class="muted" style="font-size:12.5px;margin:0;">Vous pouvez déposer votre propre schéma de cartographie (image, PDF, Visio, PowerPoint, draw.io, BPMN) ; la cartographie ci-dessus est construite à partir des fiches.</p>{% endif %}
-    {% if current_user.can_edit %}<form method="post" action="{{ url_for('quality.map_upload') }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;">
+    {% if current_user.can_edit and not scope_limited() %}<form method="post" action="{{ url_for('quality.map_upload') }}" enctype="multipart/form-data" style="display:flex;flex-wrap:wrap;gap:8px;">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="file" name="file" required aria-label="Fichier de la cartographie" accept=".png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.vsdx,.vsd,.pptx,.ppt,.docx,.xlsx,.drawio,.bpmn" style="flex:1 1 200px;min-width:0;font-size:12.5px;">
       <button class="btn btn--subtle btn--sm" type="submit">{{ 'Remplacer' if maps else 'Déposer' }} la cartographie</button></form>{% endif %}
@@ -55,7 +55,7 @@
       <td><a href="{{ url_for('quality.process_detail', pid=it.source.id) }}">{{ it.source.ref }} {{ it.source.name }}</a></td><td class="muted">→</td>
       <td><a href="{{ url_for('quality.process_detail', pid=it.target.id) }}">{{ it.target.ref }} {{ it.target.name }}</a></td>
       <td style="font-size:12.5px;">{{ it.element or '-' }}{% if it.notes %}<div class="muted" style="font-size:11px;">{{ it.notes }}</div>{% endif %}</td>
-      {% if current_user.can_edit %}<td><form method="post" action="{{ url_for('quality.interaction_delete', iid=it.id) }}" onsubmit="return confirm('Supprimer cette interaction ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit" title="Supprimer">×</button></form></td>{% endif %}
+      {% if current_user.can_edit %}<td>{% if own_process(it.source) or own_process(it.target) %}<form method="post" action="{{ url_for('quality.interaction_delete', iid=it.id) }}" onsubmit="return confirm('Supprimer cette interaction ?');"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn--ghost btn--sm" type="submit" title="Supprimer">×</button></form>{% endif %}</td>{% endif %}
     </tr>{% else %}<tr><td colspan="5" class="muted" style="padding:12px 16px;font-size:12.5px;">Aucune interaction : ajoutez-les ci-dessous ou importez un fichier Excel (processus source, destinataire, élément échangé).</td></tr>{% endfor %}</tbody>
   </table></div></div>
   {% if current_user.can_edit and live|length > 1 %}

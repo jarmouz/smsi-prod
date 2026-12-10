@@ -378,6 +378,23 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Rôles : Contributeur limité à son périmètre, rôle Direction et vue direction (3.29.0)
+
+- **Contributeur limité à son périmètre** (réglage « Limiter chaque contributeur », Administration > Paramètres,
+  actif par défaut) : il ne crée et ne modifie que les processus dont il est le pilote (fiche, interactions,
+  logigramme), les objectifs dont il est responsable et ses indicateurs (responsable, analyste désigné, ou
+  rattachés à ses objectifs ou processus), mesures comprises. La cartographie générale et les imports Excel des
+  processus et des interactions reviennent au RSSI. Les formulaires le proposent d'office comme pilote ou
+  responsable. La consultation n'est pas restreinte ; les autres modules ne changent pas (app/services/scope.py).
+- **Nouveau rôle Direction (leadership)** : consulte tout, arrive sur la vue direction à la connexion, crée et
+  modifie les revues de direction et en arrête les décisions ; approuve les documents et accepte les risques qui
+  lui sont confiés. Il ne modifie pas les objets opérationnels. Démo : dg@fictivia.demo.
+- **Vue direction** (Pilotage > Vue direction, /direction, pour tous les rôles) : préparation, objectifs atteints,
+  indicateurs, actions en retard, risques élevés, NC ; avancement vers la certification par norme avec échéance ;
+  objectifs avec l'état de leurs indicateurs ; plans d'action ; revue de direction (prochaine, décisions en
+  cours) ; audits ; tendances 12 mois ; risques majeurs. Bouton Imprimer (mise en page d'impression).
+- Matrice des droits (Mon compte > Rôles et droits) : colonne Direction, périmètre du Contributeur.
+
 ### Préparation par norme en bas du tableau de bord (3.28.1)
 
 - Le bloc « Préparation par norme » passe en dernière position, après Pilotage et Tendances ; le compteur « Préparation à la certification » y mène toujours.

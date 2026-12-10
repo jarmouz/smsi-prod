@@ -11,7 +11,7 @@
     <div class="field"><label>Nom *</label><input type="text" name="name" required maxlength="300" value="{{ p.name if p else '' }}" placeholder="Ex. Vente, Réalisation des prestations, Achats"></div>
     <div class="form-grid">
       <div class="field"><label>Type</label><select name="process_type">{% for x in ProcessType %}<option value="{{ x.value }}" {{ 'selected' if (p and p.process_type==x) or (not p and x.value=='REALISATION') }}>{{ x.label }}</option>{% endfor %}</select></div>
-      <div class="field"><label>Pilote</label><select name="pilot_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if p and p.pilot_id==u.id }}>{{ u.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Pilote</label><select name="pilot_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if (p and p.pilot_id==u.id) or (not p and scope_limited() and u.id == current_user.id) }}>{{ u.name }}</option>{% endfor %}</select></div>
     </div>
     <div class="field"><label>Finalité</label><textarea name="purpose" rows="2">{{ p.purpose or '' if p else '' }}</textarea></div>
     <div class="field"><label for="norm_refs">Références normatives</label><input id="norm_refs" type="text" name="norm_refs" maxlength="500" value="{{ p.norm_refs or '' if p else '' }}" placeholder="Ex. ISO 9001 §8.2 et 8.5 ; ISO/IEC 20000-1 §8.6 ; ISO/IEC 27001 A.5.24"></div>

@@ -12,9 +12,16 @@ ROLES = [
     ("RSSI", "RSSI / Responsable SMSI",
      "Administre l'organisation et le système de management : tout consulter, tout modifier, approuver, "
      "supprimer, paramétrer."),
+    ("DIRECTION", "Direction (leadership)",
+     "Pilote le système de management (art. 5 et 9.3) : consulte tout, dispose de la vue direction "
+     "(avancement vers la certification, objectifs, plans d'action, risques majeurs), tient la revue de "
+     "direction et en arrête les décisions. Elle approuve les documents et accepte les risques qui lui sont "
+     "confiés, sans modifier les objets opérationnels."),
     ("CONTRIBUTEUR", "Contributeur",
-     "Fait vivre le système au quotidien : crée et met à jour les objets opérationnels de tous les modules "
-     "(risques, actions, indicateurs, incidents, documents, preuves...). Il soumet les documents mais ne les "
+     "Fait vivre le système au quotidien : crée et met à jour les objets opérationnels (risques, actions, "
+     "incidents, documents, preuves...). Pour les processus, objectifs et indicateurs, il est limité à son "
+     "périmètre : les processus dont il est le pilote, les objectifs dont il est responsable et leurs "
+     "indicateurs (réglage de l'organisation, actif par défaut). Il soumet les documents mais ne les "
      "approuve pas, ne supprime pas en masse et n'accède pas à l'administration. Un pilote de processus, "
      "un responsable d'actions ou un correspondant métier reçoit ce rôle."),
     ("AUDITEUR", "Auditeur interne",
@@ -40,6 +47,8 @@ def _with(base, **over):
 MATRIX = [
     ("Consultation", [
         ("Consulter le tableau de bord, les registres, les fiches et leur historique", _ALL),
+        ("Vue direction : avancement vers la certification, objectifs, plans d'action, risques majeurs "
+         "(page d'accueil du rôle Direction)", _ALL),
         ("Exporter (Excel, Word, PDF : DdA, registre des risques, inventaire...)", _ALL),
         ("Lire et accepter les politiques qui lui sont destinées", _ALL),
         ("Gérer son compte : mot de passe, double authentification", _ALL),
@@ -48,12 +57,17 @@ MATRIX = [
         ("Modifier le périmètre : énoncé, interfaces et dépendances, organigramme", _RSSI),
         ("Gérer les orientations stratégiques et les axes de la politique", _RSSI),
         ("Créer et modifier les enjeux (et leurs risques) et les parties intéressées", _EDIT),
-        ("Créer et modifier les objectifs, les indicateurs, saisir les mesures", _EDIT),
+        ("Créer et modifier les objectifs, les indicateurs, saisir les mesures",
+         _with(_EDIT, CONTRIBUTEUR="Ses objectifs (responsable) et ses indicateurs (responsable, analyste, "
+               "ou rattachés à ses objectifs ou processus)")),
         ("Analyser un écart d'indicateur (explication et suite donnée)",
          _with(_EDIT, AUDITEUR="S'il est désigné pour analyser l'indicateur",
                LECTEUR="S'il est désigné pour analyser l'indicateur")),
         ("Créer et modifier les exigences légales et contractuelles", _EDIT),
-        ("Processus : fiches, interactions, cartographie et logigrammes déposés, imports Excel", _EDIT),
+        ("Processus : fiches, interactions, logigrammes déposés",
+         _with(_EDIT, CONTRIBUTEUR="Les processus dont il est le pilote")),
+        ("Processus : cartographie générale déposée, imports Excel des processus et des interactions",
+         _with(_EDIT, CONTRIBUTEUR="Seulement si le RSSI a désactivé la limitation au périmètre")),
     ]),
     ("Risques et opportunités", [
         ("Créer et modifier les risques, les opportunités et leurs liens", _EDIT),
@@ -97,8 +111,8 @@ MATRIX = [
         ("Suivre les actions correctives issues d'un audit", _EDIT),
         ("Créer et traiter une non-conformité (analyse des causes, actions)", _EDIT),
         ("Vérifier l'efficacité des actions et clôturer une non-conformité", _AUDIT),
-        ("Créer et modifier une revue de direction", _RSSI),
-        ("Suivre les actions décidées en revue de direction", _EDIT),
+        ("Créer et modifier une revue de direction", _with(_RSSI, DIRECTION=True)),
+        ("Arrêter les décisions de la revue et suivre leurs actions", _with(_EDIT, DIRECTION=True)),
     ]),
     ("Actions en masse sur les listes", [
         ("Exporter une sélection, réassigner, changer le statut", _EDIT),
@@ -118,6 +132,13 @@ MATRIX = [
 NOTES = [
     "Un compte « lecture seule » (démonstration) ne peut rien modifier, quel que soit son rôle.",
     "Le super-administrateur de la plateforme gère les organisations ; dans une organisation, il dispose des droits de son propre rôle.",
-    "Les droits s'appliquent à toute l'organisation : un contributeur peut modifier tous les objets opérationnels, "
-    "pas seulement ceux dont il est responsable.",
+    "Un contributeur modifie les objets opérationnels de toute l'organisation, sauf les processus, objectifs et "
+    "indicateurs, limités à son périmètre (réglage « Limiter chaque contributeur » dans Administration > "
+    "Paramètres, actif par défaut). La consultation n'est jamais restreinte.",
 ]
+
+
+# Direction : mêmes droits que le Lecteur, sauf mention contraire (revue de direction)
+for _section, _rows in MATRIX:
+    for _action, _rights in _rows:
+        _rights.setdefault("DIRECTION", _rights["LECTEUR"])

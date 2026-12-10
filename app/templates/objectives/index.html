@@ -53,7 +53,7 @@
 <div class="panel" style="margin-bottom:14px;">
   <div class="panel__head"><span class="ref">{{ o.ref }}</span><h2>{{ o.title }}</h2><span class="muted" style="font-size:11.5px;">{{ o.status.label }}{{ ' - échéance ' ~ (o.due_date|d) if o.due_date }}{{ ' - ' + o.owner.name if o.owner }}</span>{{ fw_chips(fw_obj.get(o.id)) }}
     {% if o.is_overdue %}<span class="appl appl--out">Échéance dépassée</span>{% endif %}<div class="spacer"></div>
-    {% if current_user.can_edit %}<a class="btn btn--ghost btn--sm" href="{{ url_for('objectives.create_indicator', objectif=o.id) }}">+ Indicateur</a><a class="btn btn--ghost btn--sm" href="{{ url_for('objectives.edit', obj_id=o.id) }}">Modifier</a>{% endif %}</div>
+    {% if current_user.can_edit %}<a class="btn btn--ghost btn--sm" href="{{ url_for('objectives.create_indicator', objectif=o.id) }}">+ Indicateur</a>{% if own_objective(o) %}<a class="btn btn--ghost btn--sm" href="{{ url_for('objectives.edit', obj_id=o.id) }}">Modifier</a>{% endif %}{% endif %}</div>
   {% if o.description or o.actions %}<div class="panel__body" style="padding-bottom:4px;font-size:12.5px;">
     {% if o.description %}<p style="margin:0 0 6px;">{{ o.description }}</p>{% endif %}
     {% if o.actions %}<p class="muted" style="margin:0 0 6px;"><b>Actions :</b> {{ o.actions }}{% if o.resources %} - <b>Ressources :</b> {{ o.resources }}{% endif %}{% if o.evaluation %} - <b>Évaluation :</b> {{ o.evaluation }}{% endif %}</p>{% endif %}

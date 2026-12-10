@@ -25,7 +25,7 @@
       <div class="field"><label for="next_measure_on">Prochaine mesure le</label><input id="next_measure_on" type="date" name="next_measure_on" value="{{ i.next_due.isoformat() if i else '' }}"><div class="hint">Recalculée à chaque mesure selon la fréquence ; vide = calculée automatiquement.</div></div>
     </div>
     <div class="form-grid">
-      <div class="field"><label>Mesuré par (qui)</label><select name="owner_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if i and i.owner_id==u.id }}>{{ u.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>Mesuré par (qui)</label><select name="owner_id"><option value="">-</option>{% for u in users %}<option value="{{ u.id }}" {{ 'selected' if (i and i.owner_id==u.id) or (not i and scope_limited() and u.id == current_user.id) }}>{{ u.name }}</option>{% endfor %}</select></div>
     </div>
     <div class="field"><label>Méthode et source de mesure (comment)</label><textarea name="method" rows="2">{{ i.method if i else '' }}</textarea></div>
     <div class="field"><label for="analyst">Analysé et évalué par : instance (comité, rôle)</label><input id="analyst" type="text" name="analyst" value="{{ i.analyst or '' if i else '' }}" placeholder="Ex. Comité sécurité mensuel"></div>

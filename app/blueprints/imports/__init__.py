@@ -13,6 +13,9 @@ bp = Blueprint("imports", __name__, url_prefix="/import")
 
 def _spec(kind):
     spec = importer.SPECS.get(kind)
+    from app.services import scope
+    if kind in ("processus", "interactions") and scope.scoped():
+        abort(403)      # imports en masse des processus : RSSI (contributeur limité à ses processus, 3.29)
     if spec is None:
         abort(404)
     return spec

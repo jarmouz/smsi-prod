@@ -33,6 +33,8 @@ def create_app(config_class=Config):
     from app.services import policies
     policies.init_app(app)
     charts.init_app(app)
+    from app.services import scope
+    scope.init_app(app)
     _register_blueprints(app)
     from app.blueprints.account import enforce as _enforce_account
     app.before_request(_enforce_account)
@@ -168,7 +170,8 @@ def _register_jinja(app):
     # Modules qui ont plusieurs entrées dans le menu : page -> entrée de menu (préfixe d'endpoint)
     nav_sections = [("itsm.problem", "itsm.problems"), ("itsm.release", "itsm.releases"),
                     ("privacy.request", "privacy.requests_index"),
-                    ("quality.survey", "quality.surveys"), ("quality.complaint", "quality.complaints")]
+                    ("quality.survey", "quality.surveys"), ("quality.complaint", "quality.complaints"),
+                    ("dashboard.direction", "dashboard.direction"), ("dashboard.home", "dashboard.home")]
 
     @app.template_global()
     def nav_section(endpoint):
@@ -178,7 +181,7 @@ def _register_jinja(app):
                 return target
         return endpoint.split(".")[0] + ".index"
 
-    app.jinja_env.globals["NAV_MULTI"] = {"itsm", "privacy", "quality"}
+    app.jinja_env.globals["NAV_MULTI"] = {"itsm", "privacy", "quality", "dashboard"}
     from app.models.quality import RISK_DOMAINS, RISK_NATURES, NC_KINDS, NC_DISPOSITIONS
     app.jinja_env.globals.update(RISK_DOMAINS=RISK_DOMAINS, RISK_NATURES=RISK_NATURES, NC_KINDS=NC_KINDS,
                                  NC_DISPOSITIONS=NC_DISPOSITIONS)

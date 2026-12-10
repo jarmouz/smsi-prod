@@ -28,7 +28,9 @@ def _complete_login(user, remember, nxt, how):
     from app.services import session_idle
     session_idle.mark_login()
     log_event("login", f"Connexion réussie ({how})", user=user)
-    return redirect(_safe_next(nxt) or url_for("dashboard.home"))
+    from app.models import Role
+    home = url_for("dashboard.direction") if user.role == Role.DIRECTION else url_for("dashboard.home")
+    return redirect(_safe_next(nxt) or home)
 
 
 def _fail(user, reason):
