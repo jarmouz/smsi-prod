@@ -378,6 +378,10 @@ ouvre directement sa fiche. La bibliothèque est aussi proposée depuis
 les références sont contrôlées par les tests contre les catalogues de
 l'application.
 
+### Préparation par norme en bas du tableau de bord (3.28.1)
+
+- Le bloc « Préparation par norme » passe en dernière position, après Pilotage et Tendances ; le compteur « Préparation à la certification » y mène toujours.
+
 ### Tableau de bord : pilotage structuré et graphiques (3.28.0)
 
 - **Pilotage** refait en pleine largeur, en quatre cartes : indicateurs (anneau par état : dans la cible, en alerte,

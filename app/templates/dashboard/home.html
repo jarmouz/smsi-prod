@@ -33,41 +33,6 @@
     <div class="kpi__sub">{{ attention|selectattr(0, 'equalto', 0)|list|length }} prioritaire(s)</div></a>
 </div>
 
-{#- Préparation par norme -#}
-<div class="panel" id="normes" style="margin-bottom:16px;">
-  <div class="panel__head"><h2>Préparation par norme</h2><div class="spacer"></div><span class="muted" style="font-size:11.5px;">éléments retenus mis en œuvre · avec preuve</span></div>
-  <div class="panel__body">
-    <div class="norm-cards">
-      {% for c in cards %}
-      <a class="norm-card{{ ' norm-card--socle' if c.is_socle }}" href="{{ c.url }}">
-        <div class="norm-card__head">
-          <span class="norm-card__name">{{ c.fw.short_name if not c.is_socle else 'Socle commun' }}</span>
-          <span class="norm-card__pct">{{ c.pct }}%</span>
-        </div>
-        <div class="norm-card__domain">{{ c.fw.name if not c.is_socle else 'Exigences communes, évaluées une fois' }}</div>
-        {% for p in c.parts %}
-        <div class="statrow" style="margin-top:6px;">
-          <span class="lbl" style="width:70px;font-size:11.5px;">{{ p.label }}</span>
-          <span class="bar"><span style="width:{{ p.pct }}%;background:var(--teal-500)"></span></span>
-          <span class="val" style="font-size:11.5px;">{{ p.implemented }}/{{ p.applicable }}</span>
-        </div>
-        {% endfor %}
-        <div class="statrow" style="margin-top:4px;">
-          <span class="lbl" style="width:70px;font-size:11.5px;">Preuves</span>
-          <span class="bar"><span style="width:{{ c.evidence_pct }}%;background:#2F6FA3"></span></span>
-          <span class="val" style="font-size:11.5px;">{{ c.evidence_pct }}%</span>
-        </div>
-        <div class="norm-card__foot">
-          {% if c.risks is not none %}<span>{{ c.risks }} risque(s){% if c.high %} · <b style="color:var(--red-600);">{{ c.high }} élevé(s)</b>{% endif %}</span>{% endif %}
-          {% if c.certified_on %}<span>Certifiée le {{ c.certified_on|d }}</span>
-          {% elif c.target %}<span>Cible : {{ c.target|d }}</span>{% endif %}
-        </div>
-      </a>
-      {% endfor %}
-    </div>
-  </div>
-</div>
-
 <div class="two-col">
   <div class="stack">
     {#- Points à traiter, tous modules -#}
@@ -244,6 +209,40 @@
         </div>
         {% endfor %}
       </section>
+    </div>
+  </div>
+</div>
+{#- Préparation par norme -#}
+<div class="panel" id="normes" style="margin-top:22px;">
+  <div class="panel__head"><h2>Préparation par norme</h2><div class="spacer"></div><span class="muted" style="font-size:11.5px;">éléments retenus mis en œuvre · avec preuve</span></div>
+  <div class="panel__body">
+    <div class="norm-cards">
+      {% for c in cards %}
+      <a class="norm-card{{ ' norm-card--socle' if c.is_socle }}" href="{{ c.url }}">
+        <div class="norm-card__head">
+          <span class="norm-card__name">{{ c.fw.short_name if not c.is_socle else 'Socle commun' }}</span>
+          <span class="norm-card__pct">{{ c.pct }}%</span>
+        </div>
+        <div class="norm-card__domain">{{ c.fw.name if not c.is_socle else 'Exigences communes, évaluées une fois' }}</div>
+        {% for p in c.parts %}
+        <div class="statrow" style="margin-top:6px;">
+          <span class="lbl" style="width:70px;font-size:11.5px;">{{ p.label }}</span>
+          <span class="bar"><span style="width:{{ p.pct }}%;background:var(--teal-500)"></span></span>
+          <span class="val" style="font-size:11.5px;">{{ p.implemented }}/{{ p.applicable }}</span>
+        </div>
+        {% endfor %}
+        <div class="statrow" style="margin-top:4px;">
+          <span class="lbl" style="width:70px;font-size:11.5px;">Preuves</span>
+          <span class="bar"><span style="width:{{ c.evidence_pct }}%;background:#2F6FA3"></span></span>
+          <span class="val" style="font-size:11.5px;">{{ c.evidence_pct }}%</span>
+        </div>
+        <div class="norm-card__foot">
+          {% if c.risks is not none %}<span>{{ c.risks }} risque(s){% if c.high %} · <b style="color:var(--red-600);">{{ c.high }} élevé(s)</b>{% endif %}</span>{% endif %}
+          {% if c.certified_on %}<span>Certifiée le {{ c.certified_on|d }}</span>
+          {% elif c.target %}<span>Cible : {{ c.target|d }}</span>{% endif %}
+        </div>
+      </a>
+      {% endfor %}
     </div>
   </div>
 </div>
