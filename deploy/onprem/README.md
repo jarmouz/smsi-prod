@@ -3,6 +3,9 @@
 Ce paquet installe **Integra** (Integrated Management System Platform) sur un serveur du client, **sans accès
 internet** : les images Docker sont fournies dans `images/`.
 
+> Autres guides : installation en local (`docs/INSTALLATION-LOCALE.md`) et sur un VPS cloud
+> (`docs/INSTALLATION-VPS.md`) dans le dépôt.
+
 ## 1. Avant l'intervention : à obtenir du client
 
 | Élément | Détail |

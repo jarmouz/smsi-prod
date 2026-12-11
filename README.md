@@ -25,6 +25,8 @@ direction), pas dans des listes séparées.
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | architecture technique : couches, multi-organisation, modèle de données, sécurité, intégrations, déploiements |
 | [docs/DEVELOPPEMENT.md](docs/DEVELOPPEMENT.md) | guide du code : arborescence, conventions, ajouter un module ou une colonne, tests, livraison |
 | [docs/EXPLOITATION.md](docs/EXPLOITATION.md) | exploitation : variables d'environnement, commandes, tâches planifiées, sauvegardes, mises à jour |
+| [docs/INSTALLATION-LOCALE.md](docs/INSTALLATION-LOCALE.md) | installation en local : poste de travail ou serveur du réseau (paquet ou code source) |
+| [docs/INSTALLATION-VPS.md](docs/INSTALLATION-VPS.md) | installation sur un VPS cloud : DNS, durcissement, Let's Encrypt, sauvegardes hors site |
 | [deploy/onprem/README.md](deploy/onprem/README.md) | installation chez un client (sans accès internet) |
 | [docs/retours-clients/BFI-2026-12.md](docs/retours-clients/BFI-2026-12.md) | réponse aux remarques de recette du client BFI |
 | [docs/presentation/](docs/presentation/Integra_Presentation_v3.30.pdf) | présentation de l'application (PDF et PowerPoint, design system Kaizen Intelligence v2) |
@@ -73,8 +75,8 @@ Comptes de démonstration : `rssi@fictivia.demo`, `dg@fictivia.demo` (Direction)
 (Contributeur), `audit@fictivia.demo` (Auditeur)… mot de passe `Demo-ISO27001!` ; compte de visite en lecture
 seule `prospect@fictivia.demo` / `Visite-SMSI-2026`.
 
-Installation réelle : `flask init-platform` (organisation et RSSI, mot de passe saisi au clavier) ; chez un
-client, le kit [deploy/onprem](deploy/onprem/README.md). Détails : [docs/EXPLOITATION.md](docs/EXPLOITATION.md).
+Installation réelle : guides [en local](docs/INSTALLATION-LOCALE.md) et [sur un VPS cloud](docs/INSTALLATION-VPS.md) ; chez un
+client sans internet, le kit [deploy/onprem](deploy/onprem/README.md). Détails : [docs/EXPLOITATION.md](docs/EXPLOITATION.md).
 
 > `docker-compose.yml` à la racine est celui de la **production** (`/opt/smsi-prod`) : en production, ne relancer
 > que le service web (`docker compose up -d --no-deps web`), jamais la base.
