@@ -88,6 +88,18 @@ section « Sauvegardes » ci-dessous.
   ```
   15 3 * * * cd /opt/smsi && docker compose exec -T web flask sync-connectors >> backups/connectors.log 2>&1
   ```
+- **Annuaire de l'entreprise (Active Directory)** : le RSSI le relie dans
+  Administration › Annuaire de l'entreprise (adresse `ldaps://dc…:636`, compte de
+  service en lecture seule, groupes associés aux rôles, domaines de connexion,
+  autorité de certification interne). Ajoutez `CONNECTORS_ALLOW_PRIVATE=1` dans
+  `.env` (contrôleur de domaine du réseau local), puis, pour la synchronisation
+  nocturne :
+  ```
+  0 3 * * * cd /opt/smsi && docker compose exec -T web flask sync-directory >> backups/directory.log 2>&1
+  ```
+  Les utilisateurs se connectent ensuite avec leur adresse et leur mot de passe
+  Windows. Gardez le compte RSSI local créé à l'installation : il reste utilisable
+  si l'annuaire est injoignable. Détails : `docs/EXPLOITATION.md` § 7.
 - **Autres normes** : le RSSI peut activer l'**ISO/IEC 27701** (vie privée :
   registre des traitements, demandes des personnes, annexes A et B) et
   l'**ISO/IEC 42001** (intelligence artificielle : inventaire des systèmes d'IA,
