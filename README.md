@@ -27,6 +27,7 @@ direction), pas dans des listes séparées.
 | [docs/EXPLOITATION.md](docs/EXPLOITATION.md) | exploitation : variables d'environnement, commandes, tâches planifiées, sauvegardes, mises à jour |
 | [deploy/onprem/README.md](deploy/onprem/README.md) | installation chez un client (sans accès internet) |
 | [docs/retours-clients/BFI-2026-12.md](docs/retours-clients/BFI-2026-12.md) | réponse aux remarques de recette du client BFI |
+| [docs/presentation/](docs/presentation/Integra_Presentation_v3.30.pdf) | présentation de l'application (PDF et PowerPoint, gabarit Kaizen Intelligence) |
 | [CHANGELOG.md](CHANGELOG.md) | détail de chaque version |
 
 Le détail des droits par rôle est publié dans l'application (Mon compte › Rôles et droits).
