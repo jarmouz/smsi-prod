@@ -30,7 +30,7 @@ Détails, mise en service et retour arrière : [docs/kaizen-platform-integration
 - **Commandes** : `flask kaizen link-org <slug> <uuid Nexus>`, `unlink-org`, `links`, `usage-report` (usage
   quotidien : utilisateurs actifs). Journal Nexus : connexions, refus, changements de rôle, compte de secours.
 - **Retour en `local`** : les sessions ouvertes par Kaizen ID sont fermées à la requête suivante.
-- Tests automatisés : `tests/` (36 tests, PostgreSQL). Bibliothèques `kaizen-auth` 0.2.0 et
+- Tests automatisés : `tests/` (36 tests, PostgreSQL). Bibliothèques `kaizen-auth` 0.2.1 et
   `kaizen-entitlements` 0.6.0 fournies en wheels dans `vendor/` (installation hors ligne).
 
 ## Annuaire de l'entreprise (Active Directory) et GLPI enrichi (3.30.0)
