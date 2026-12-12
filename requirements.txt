@@ -15,3 +15,8 @@ anthropic==2.3.0
 cryptography==43.0.3
 boto3==1.35.36
 ldap3==2.9.1
+# Plateforme Kaizen Intelligence (3.31) : bibliothèques fournies en wheels (dossier vendor, installation hors ligne),
+# construites depuis le dépôt Nexus (libs/) ; httpx est déjà installé par anthropic, épinglé ici
+httpx==0.28.1
+./vendor/kaizen_entitlements-0.6.0-py3-none-any.whl
+./vendor/kaizen_auth-0.2.0-py3-none-any.whl

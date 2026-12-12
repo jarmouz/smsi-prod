@@ -26,6 +26,7 @@ services:
       UPLOAD_DIR: /data/uploads
     volumes:
       - uploads:/data
+      - ${KZ_SECRETS_DIR:-/etc/kaizen/integra}:/run/secrets/kz:ro   # plateforme Kaizen (3.31), inutilisé en KZ_AUTH_MODE=local
     ports:
       - "127.0.0.1:5001:5000"
     depends_on:

@@ -335,7 +335,11 @@ def run_scheduled(log=print, org_slug=None):
     if org_slug:
         q = q.filter_by(slug=org_slug)
     stats = {"ok": 0, "erreur": 0}
+    from app.services import kaizen
     for org in q.all():
+        if not kaizen.org_entitled("integra.connectors", org):
+            log(f"{org.slug} : connecteurs non inclus dans l'abonnement Kaizen, ignoré")
+            continue
         with tenant_scope(org.id):
             for cid in [c.id for c in Connector.query.filter_by(auto=True).all()]:
                 c = db.session.get(Connector, cid)

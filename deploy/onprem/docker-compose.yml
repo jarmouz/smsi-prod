@@ -31,6 +31,7 @@ services:
     volumes:
       - uploads:/data
       - ./ca:/ca:ro        # autorités de certification internes (facultatif)
+      - ${KZ_SECRETS_DIR:-/etc/kaizen/integra}:/run/secrets/kz:ro   # plateforme Kaizen (3.31), inutilisé en KZ_AUTH_MODE=local
     depends_on:
       db:
         condition: service_healthy

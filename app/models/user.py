@@ -40,6 +40,9 @@ class User(UserMixin, TenantMixin, db.Model):
     directory_login = db.Column(db.String(255), nullable=True)             # sAMAccountName / uid
     directory_dn = db.Column(db.String(500), nullable=True)
     directory_disabled_at = db.Column(db.DateTime, nullable=True)          # désactivé par la synchronisation
+    # Plateforme Kaizen (3.31) : identité Kaizen ID (claim « sub ») ; auth_source « kaizen » = compte créé par
+    # Kaizen ID, sans mot de passe utilisable
+    idp_subject = db.Column(db.String(255), nullable=True)
     digest_frequency = db.Column(db.String(12), default="HEBDO", nullable=False)
     last_digest_at = db.Column(db.DateTime, nullable=True)
 

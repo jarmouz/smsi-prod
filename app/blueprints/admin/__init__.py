@@ -36,12 +36,15 @@ def users():
 @bp.route("/utilisateurs/creer", methods=["POST"])
 @rssi_required
 def create_user():
+    from app.services import kaizen
     email = (request.form.get("email") or "").strip().lower()
     name = (request.form.get("name") or "").strip()
     if not email or not name:
         flash("Nom et e-mail obligatoires.", "danger")
     elif User.query.execution_options(all_tenants=True).filter_by(email=email).first():
         flash("Cet e-mail existe déjà.", "danger")
+    elif kaizen.user_limit_message():
+        flash(kaizen.user_limit_message(), "danger")
     else:
         try:
             role = Role(request.form.get("role"))
@@ -595,6 +598,9 @@ def frameworks_page():
             abort(404)
         try:
             if action == "enable":
+                from app.services import kaizen
+                if not kaizen.feature(kaizen.framework_feature(code)):
+                    raise ValueError(f"{fw.name} n'est pas incluse dans l'abonnement de votre organisation.")
                 fw_svc.enable(code)
                 log_event("parametres", f"Référentiel activé : {fw.name}")
                 flash(f"{fw.name} activée : son catalogue a été ajouté à l'organisation.", "success")
@@ -657,6 +663,19 @@ def _dir_form(d):
         return ("Pour activer la connexion par l'annuaire : adresse, base de recherche, compte de service et son mot de "
                 "passe, au moins un groupe associé et au moins un domaine.")
     d.enabled = bool(f.get("enabled"))
+    return None
+
+
+_DIRECTORY_ENDPOINTS = {"admin.directory", "admin.directory_test", "admin.directory_preview", "admin.directory_sync"}
+
+
+@bp.before_request
+def _kaizen_directory_gate():
+    """Annuaire d'entreprise : module de l'abonnement Kaizen (sans effet en KZ_AUTH_MODE=local)."""
+    if request.endpoint in _DIRECTORY_ENDPOINTS:
+        from app.services import kaizen
+        if not kaizen.feature("integra.directory"):
+            return kaizen.deny_feature()
     return None
 
 

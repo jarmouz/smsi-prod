@@ -238,6 +238,15 @@ UPGRADE_DDL = [
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS directory_dn VARCHAR(500) NULL",
     "ALTER TABLE users ADD COLUMN IF NOT EXISTS directory_disabled_at TIMESTAMP NULL",
     "CREATE INDEX IF NOT EXISTS ix_users_directory_guid ON users (directory_guid)",
+    # 3.31 : plateforme Kaizen Intelligence (CR-INT-1), colonnes nullables ignorées en KZ_AUTH_MODE=local
+    "ALTER TABLE users ADD COLUMN IF NOT EXISTS idp_subject VARCHAR(255) NULL",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_idp_subject ON users (idp_subject) WHERE idp_subject IS NOT NULL",
+    "ALTER TABLE organizations ADD COLUMN IF NOT EXISTS platform_org_id UUID NULL",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_organizations_platform_org_id ON organizations (platform_org_id) "
+    "WHERE platform_org_id IS NOT NULL",
+    # état partagé entre processus de kaizen-auth (révocations de session, anti-rejeu) : voir SQLSTORE_DDL
+    "CREATE TABLE IF NOT EXISTS kz_kv (k VARCHAR(300) PRIMARY KEY, v TEXT NOT NULL, exp DOUBLE PRECISION NOT NULL)",
+    "CREATE INDEX IF NOT EXISTS kz_kv_exp_idx ON kz_kv (exp)",
 ]
 
 # Tables rattachées à une organisation (voir TenantMixin)

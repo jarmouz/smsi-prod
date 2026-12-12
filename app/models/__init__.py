@@ -8,7 +8,7 @@ from app.models.enums import (
     ComplianceStatus, CompetenceType, TestType, TestResult, ChangeKind, ChangeRisk, ChangeStatus, DigestFrequency,
     GapDecision, MonitoringFrequency, AxisKind, InterfaceRelation, InterfaceNature, InterfaceCriticality,
 )
-from app.models.organization import Organization, TenantMixin
+from app.models.organization import KaizenKV, Organization, TenantMixin
 from app.models.user import User
 from app.models.setting import Setting
 from app.models.framework import Framework, FrameworkItem, ItemMapping, OrgFramework, FrameworkLink, ISO27001

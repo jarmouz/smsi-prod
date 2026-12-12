@@ -11,3 +11,6 @@ deploy/onprem/backups/
 deploy/onprem/images/
 deploy/onprem/certs/*.crt
 deploy/onprem/certs/*.key
+
+# secrets de la plateforme Kaizen (jamais dans le dépôt)
+kz/

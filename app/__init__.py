@@ -22,6 +22,8 @@ def create_app(config_class=Config):
     csrf.init_app(app)
 
     _register_login(app)
+    from app.services import kaizen
+    kaizen.init_app(app)      # plateforme Kaizen (3.31) : avant l'organisation ; sans effet en KZ_AUTH_MODE=local
     from app.services import tenancy, audit_trail, risk_criteria, charts
     tenancy.init_app(app)
     from app.services import session_idle

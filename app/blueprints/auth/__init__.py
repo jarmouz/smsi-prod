@@ -20,6 +20,13 @@ def _safe_next(nxt):
 
 
 def _complete_login(user, remember, nxt, how):
+    from app.services import kaizen
+    blocked = kaizen.local_login_blocked(user)       # plateforme Kaizen (3.31) : organisation en Kaizen ID seul
+    if blocked:
+        session.pop(MFA_PENDING, None)
+        log_event("login_failed", f"Connexion locale refusée ({how}) : {blocked}", user=user)
+        flash(blocked, "warning")
+        return redirect(url_for("auth.login"))
     user.reset_failures()
     db.session.commit()
     session.pop(MFA_PENDING, None)
@@ -28,6 +35,7 @@ def _complete_login(user, remember, nxt, how):
     from app.services import session_idle
     session_idle.mark_login()
     log_event("login", f"Connexion réussie ({how})", user=user)
+    kaizen.after_local_login(user, how)
     from app.models import Role
     home = url_for("dashboard.direction") if user.role == Role.DIRECTION else url_for("dashboard.home")
     return redirect(_safe_next(nxt) or home)
@@ -49,6 +57,13 @@ def login():
         email = (request.form.get("email") or "").strip().lower()
         password = request.form.get("password") or ""
         user = User.query.filter_by(email=email).first()
+
+        # Plateforme Kaizen (3.31) : connexion locale fermée pour les organisations en Kaizen ID seul
+        from app.services import kaizen
+        blocked = kaizen.local_login_blocked(user)
+        if blocked:
+            flash(blocked, "warning")
+            return render_template("auth/login.html")
 
         # Compte verrouillé (anti-force-brute)
         if user and user.is_locked:
@@ -130,6 +145,9 @@ def mfa():
 @login_required
 def logout():
     from app.services.tenancy import SESSION_KEY
+    from app.services import kaizen
+    if kaizen.is_kaizen_session():      # déconnexion aussi de Kaizen ID (id_token_hint), puis retour ici
+        return redirect(url_for("kaizen_auth.logout"))
     log_event("logout", "Déconnexion")
     logout_user()
     session.pop(SESSION_KEY, None)

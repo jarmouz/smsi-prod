@@ -22,6 +22,9 @@ def enforce():
     """before_request : mot de passe à changer, puis double authentification exigée."""
     if not current_user.is_authenticated or current_user.is_readonly:
         return None
+    from app.services import kaizen
+    if kaizen.is_kaizen_session():      # mot de passe et double authentification gérés par Kaizen ID
+        return None
     ep = request.endpoint or ""
     if ep.startswith(("account.", "api.")) or ep in ("auth.logout", "static"):
         return None

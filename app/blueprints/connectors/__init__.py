@@ -9,6 +9,14 @@ from app.services.access import rssi_required
 bp = Blueprint("connectors", __name__, url_prefix="/admin/connecteurs")
 
 
+@bp.before_request
+def _subscription():
+    from app.services import kaizen
+    if not kaizen.feature("integra.connectors"):
+        return kaizen.deny_feature()
+    return None
+
+
 def _get(cid):
     return db.session.get(Connector, cid) or abort(404)
 

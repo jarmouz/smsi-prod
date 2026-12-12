@@ -50,7 +50,10 @@ def enabled():
         import anthropic  # noqa: F401
     except ImportError:
         return False
-    return platform_configured() and org_enabled()
+    if not (platform_configured() and org_enabled()):
+        return False
+    from app.services import kaizen
+    return kaizen.feature("integra.ai")
 
 
 def masked_key():

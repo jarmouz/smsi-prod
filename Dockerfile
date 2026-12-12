@@ -9,6 +9,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && groupadd --system app && useradd --system --gid app --home /app --shell /usr/sbin/nologin app
 
 COPY requirements.txt .
+COPY vendor ./vendor
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .

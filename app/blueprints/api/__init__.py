@@ -80,6 +80,10 @@ def token_required(scope):
             if org is None or not org.is_active:
                 return _error(403, "organisation_desactivee", "Organisation désactivée.")
             g.org = org
+            from app.services import kaizen
+            if not kaizen.org_entitled("integra.api", org):
+                _log(token, 403, " (API non incluse dans l'abonnement)")
+                return _error(403, "abonnement", "L'API n'est pas incluse dans l'abonnement de l'organisation.")
             if not token.allows(scope):
                 _log(token, 403, " (portée insuffisante)")
                 return _error(403, "portee_insuffisante", f"Portée {scope} requise.")

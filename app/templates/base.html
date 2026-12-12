@@ -220,6 +220,9 @@
       {%- set _pp = policy_pending_count() %}
       {%- if _pp %}<div class="flash flash--warning" style="margin-bottom:14px;"><span style="flex:1;">Vous avez <b>{{ _pp }}</b> politique(s) à lire et accepter.</span><a href="{{ url_for('documents.my_policies') }}" class="btn btn--primary btn--sm">Voir</a></div>{% endif %}
       {%- endif %}
+      {%- if current_user.is_authenticated and kz_login_enabled %}{% set _kzf = kz_unentitled_frameworks() %}
+      {%- if _kzf %}<div class="flash flash--warning" style="margin-bottom:14px;"><span style="flex:1;">Non inclus dans l'abonnement de votre organisation : <b>{{ _kzf | map(attribute='name') | join(', ') }}</b>. Les données sont conservées ; contactez votre administrateur Kaizen.</span></div>{% endif %}
+      {%- endif %}
       {% block content %}{% endblock %}
     </main>
   </div>

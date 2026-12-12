@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import declared_attr
 
 from app.extensions import db
@@ -18,9 +19,20 @@ class Organization(db.Model):
     docs_folder = db.Column(db.String(255), nullable=True)
     is_active = db.Column(db.Boolean, default=True, nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    # Plateforme Kaizen (3.31) : organisation Nexus reliée (flask kaizen link-org)
+    platform_org_id = db.Column(UUID(as_uuid=False), nullable=True)
 
     def __repr__(self):
         return f"<Organization {self.slug}>"
+
+
+class KaizenKV(db.Model):
+    """Table de kaizen-auth (SQLStore) : créée ici pour les nouvelles installations (db.create_all)."""
+    __tablename__ = "kz_kv"
+    __table_args__ = (db.Index("kz_kv_exp_idx", "exp"),)   # même nom que dans UPGRADE_DDL
+    k = db.Column(db.String(300), primary_key=True)
+    v = db.Column(db.Text, nullable=False)
+    exp = db.Column(db.Float(precision=53), nullable=False)
 
 
 class TenantMixin:

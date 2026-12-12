@@ -7,6 +7,32 @@ Versions d'Integra, de la plus récente à la plus ancienne. La version livrée 
 | Production `smsi.kaizen-intelligence.tn` (branche `main`) | 3.30.0 (depuis le 2026-12-10) |
 | Recette `ims.kaizen-intelligence.tn` (branche `develop`) | 3.30.0 |
 
+## Plateforme Kaizen Intelligence : connexion Kaizen ID et abonnements Nexus (3.31.0)
+
+**Désactivé par défaut** (`KZ_AUTH_MODE=local`) : sans configuration, Integra se comporte exactement comme en 3.30.0.
+Détails, mise en service et retour arrière : [docs/kaizen-platform-integration.md](docs/kaizen-platform-integration.md).
+
+- **Schéma** (ajouts seulement, `flask upgrade-db`) : `users.idp_subject`, `organizations.platform_org_id`, table
+  `kz_kv` (état partagé entre processus : sessions révoquées, anti-rejeu). Aucune donnée existante modifiée.
+- **Connexion « Se connecter avec Kaizen ID »** (modes `hybrid` et `oidc`) : compte existant relié par son e-mail
+  vérifié dans la même organisation (une seule fois, journalisé), sinon créé si un rôle Integra est attribué dans
+  Nexus et sous la limite d'utilisateurs. Même e-mail dans une autre organisation : refus clair.
+- **À chaque requête** d'une session Kaizen ID : abonnement, suspension, appartenance et rôle vérifiés (cache 60 s,
+  instantané signé si la plateforme est injoignable) ; suspension ou retrait d'un membre : session fermée
+  immédiatement (événements signés de la plateforme, `POST /kz/webhooks`) ; abonnement en lecture seule :
+  modifications refusées. Rôle Integra = rôle Nexus (`KZ_ROLE_SYNC=log` pour seulement journaliser les écarts) ;
+  `is_superadmin` jamais donné par un jeton ; comptes de l'annuaire : rôle géré par l'annuaire.
+- **Modules de l'abonnement** : activation d'un référentiel, connecteurs, annuaire, assistance IA ; bandeau si un
+  référentiel activé n'est plus inclus (données conservées). Pour une organisation en `oidc` : jetons d'API
+  (`integra.api`), synchronisations planifiées et création d'utilisateurs suivent aussi l'abonnement.
+- **Mode `oidc`** (global, ou par organisation avec `KZ_OIDC_ORGS`) : connexion locale et annuaire fermés, sauf
+  compte de secours (`KZ_BREAKGLASS_EMAILS`, double authentification obligatoire, chaque usage signalé à Nexus).
+- **Commandes** : `flask kaizen link-org <slug> <uuid Nexus>`, `unlink-org`, `links`, `usage-report` (usage
+  quotidien : utilisateurs actifs). Journal Nexus : connexions, refus, changements de rôle, compte de secours.
+- **Retour en `local`** : les sessions ouvertes par Kaizen ID sont fermées à la requête suivante.
+- Tests automatisés : `tests/` (36 tests, PostgreSQL). Bibliothèques `kaizen-auth` 0.2.0 et
+  `kaizen-entitlements` 0.6.0 fournies en wheels dans `vendor/` (installation hors ligne).
+
 ## Annuaire de l'entreprise (Active Directory) et GLPI enrichi (3.30.0)
 
 - **Annuaire AD / LDAP** (Administration > Annuaire de l'entreprise, RSSI) : connexion avec le mot de passe
