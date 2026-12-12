@@ -1,4 +1,4 @@
-# Integra et la plateforme Kaizen Intelligence (3.31)
+# Integra et la plateforme Kaizen Intelligence (3.31, 3.32)
 
 Integra se raccorde à la plateforme unifiée : identité **Kaizen ID** (Keycloak central,
 `id.kaizen-intelligence.tn`), organisations, rôles et abonnements gérés dans **Nexus**. Le code est dans
@@ -28,6 +28,19 @@ Integra se raccorde à la plateforme unifiée : identité **Kaizen ID** (Keycloa
 5. Variables `KZ_*` dans `.env` (voir `.env.example`), `KZ_AUTH_MODE=hybrid`, recréer le conteneur web.
 6. Usage quotidien : `docker compose exec -T web flask kaizen usage-report` (cron de l'hôte, une fois par jour).
 
+## Nouvelle organisation créée depuis Nexus (3.32, CR-PLATFORM-2)
+Pour un nouveau client, plus besoin de créer l'organisation dans Integra ni de `link-org` : dans Nexus, « Créer
+dans le produit » (Integra, instance `smsi` ou `ims`). Nexus envoie deux événements signés à `/kz/webhooks` ; il
+faut que le webhook de l'instance soit abonné à `tenant.provision` et `product_tenant.linked`.
+
+| Événement | Integra |
+|---|---|
+| `tenant.provision` (`data` : `request`, `instance`, `name`, `slug`, `locale`) | événement d'une autre instance : ignoré (journal). Organisation déjà reliée à cette organisation Nexus : réutilisée. Sinon créée comme l'écran « Plateforme » (ISO 27001, nom en paramètres, dossier Docs par défaut), **sans compte**, identifiant `slug` ou `slug-2`… et `platform_org_id` renseigné. Puis `POST /v1/provisioning-requests/{request}:complete` `{"product_tenant_id": "<id>"}` avec le compte de service. Échec réseau ou réponse 5xx : réponse 500, Nexus renvoie l'événement (sans doublon). 409 (Nexus refuse le lien) : journalisé, pas de renvoi. |
+| `product_tenant.linked` (`product_tenant_id` = identifiant Integra) | organisation non reliée : reliée (journal « Organisation reliée à Kaizen par Nexus ») ; déjà reliée à la même : rien ; reliée à une autre, organisation Nexus déjà reliée ailleurs, organisation inconnue ou autre instance : rien, erreur journalisée, réponse 204. |
+
+Les membres arrivent ensuite par « Se connecter avec Kaizen ID » : compte créé à la première connexion avec le
+rôle Integra attribué dans Nexus (voir ci-dessous). `link-org` reste disponible pour les organisations existantes.
+
 ## Correspondance des comptes
 1. Par identité Kaizen ID (`users.idp_subject`).
 2. Sinon par e-mail **vérifié**, dans l'organisation reliée uniquement ; l'identité est alors enregistrée
@@ -45,5 +58,5 @@ refusée avec un message clair.
 | 3.31.0 | image précédente (3.30.0 fonctionne sur le schéma 3.31, vérifié) | aucune |
 
 ## Tests
-`tests/` : 36 tests (PostgreSQL réel, plateforme simulée), à lancer dans l'image avec `pytest` et
+`tests/` : 52 tests (PostgreSQL réel, plateforme simulée), à lancer dans l'image avec `pytest` et
 `DATABASE_URL` pointant vers une base jetable.

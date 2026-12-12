@@ -29,11 +29,13 @@ def seed_controls():
 
 
 def create_organization(name, slug=None, docs_folder=None,
-                        admin_email=None, admin_name=None, admin_password=None):
+                        admin_email=None, admin_name=None, admin_password=None, platform_org_id=None):
     """Crée une organisation, son catalogue Annexe A, son nom en paramètres et,
-    si fourni, son premier RSSI. Retourne (organization, user|None)."""
+    si fourni, son premier RSSI. Retourne (organization, user|None).
+    platform_org_id (création demandée par Nexus, 3.32) est enregistré dans la même transaction que
+    l'organisation : une organisation créée pour Nexus n'existe jamais sans son lien."""
     org = Organization(name=name.strip(), slug=unique_slug(slugify(slug or name)),
-                       docs_folder=(docs_folder or "").strip("/") or None)
+                       docs_folder=(docs_folder or "").strip("/") or None, platform_org_id=platform_org_id)
     db.session.add(org)
     db.session.flush()
     user = None

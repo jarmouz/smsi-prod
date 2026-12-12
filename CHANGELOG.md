@@ -7,6 +7,20 @@ Versions d'Integra, de la plus récente à la plus ancienne. La version livrée 
 | Production `smsi.kaizen-intelligence.tn` (branche `main`) | 3.30.0 (depuis le 2026-12-10) |
 | Recette `ims.kaizen-intelligence.tn` (branche `develop`) | 3.30.0 |
 
+## Plateforme Kaizen Intelligence : organisation créée depuis Nexus (3.32.0)
+
+CR-PLATFORM-2. **Aucun effet en `KZ_AUTH_MODE=local`** ; aucun changement de schéma.
+Détails : [docs/kaizen-platform-integration.md](docs/kaizen-platform-integration.md).
+
+- **`tenant.provision`** (événement signé de Nexus, pour cette instance seulement : `smsi` ou `ims`) : crée
+  l'organisation comme l'écran « Plateforme » (ISO 27001 activée, nom en paramètres, dossier Docs par défaut),
+  **sans aucun compte**, déjà reliée à l'organisation Nexus ; identifiant `slug`, ou `slug-2`, `slug-3`… s'il est
+  pris. Puis déclare l'identifiant à Nexus (`POST /v1/provisioning-requests/{id}:complete`). Idempotent :
+  l'organisation déjà reliée est réutilisée. Erreur technique : réponse 500, Nexus renvoie l'événement.
+- **`product_tenant.linked`** (lien créé dans Nexus) : relie l'organisation locale si elle n'est reliée à rien
+  (journalisé) ; jamais de remplacement d'un autre lien (mêmes règles que `flask kaizen link-org` sans `--force`).
+- Les membres arrivent ensuite par Kaizen ID : compte créé à la première connexion avec le rôle Nexus.
+
 ## Plateforme Kaizen Intelligence : connexion Kaizen ID et abonnements Nexus (3.31.0)
 
 **Désactivé par défaut** (`KZ_AUTH_MODE=local`) : sans configuration, Integra se comporte exactement comme en 3.30.0.

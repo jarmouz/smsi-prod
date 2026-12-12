@@ -203,8 +203,107 @@ def _on_logout(sub):
 def _on_event(event):
     """Les invalidations (cache des décisions, fermeture des sessions en cas de suspension, de retrait d'un membre
     ou de suppression d'un compte) sont faites par kaizen-auth ; un changement d'abonnement ou de rôle est
-    simplement revérifié à la requête suivante, sans déconnecter personne."""
+    simplement revérifié à la requête suivante, sans déconnecter personne.
+    3.32 (CR-PLATFORM-2) : création d'organisation demandée par Nexus et lien poussé par Nexus."""
     log.info("événement plateforme %s (org %s)", event.type, event.org)
+    if not enabled():
+        return
+    if event.type == "tenant.provision":
+        provision_tenant(event)
+    elif event.type == "product_tenant.linked":
+        link_tenant(event)
+
+
+# ------------------------------------------------------------------------------------------- organisations (CR-PLATFORM-2)
+def _instance():
+    return (ext().client.settings.product_instance or "").lower() or None
+
+
+def _for_this_instance(event):
+    """Événement destiné à cette instance (smsi ou ims) ? Sans instance dans l'événement : oui (le webhook est
+    enregistré par instance dans Nexus)."""
+    inst = (event.data.get("instance") or "").lower() or None
+    if inst is not None and inst != _instance():
+        log.info("événement %s pour l'instance %s ignoré (instance locale : %s)", event.type, inst, _instance())
+        return False
+    return True
+
+
+def _uuid(value):
+    import uuid
+    try:
+        return str(uuid.UUID(str(value)))
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def provision_tenant(event):
+    """tenant.provision : crée (ou retrouve) l'organisation de l'organisation Nexus event.org, puis déclare le lien
+    à Nexus. Idempotent : l'événement peut arriver plusieurs fois. Une erreur technique remonte (le webhook répond
+    500 et Nexus renvoie l'événement) ; un événement mal formé est seulement journalisé."""
+    from app.models import Organization
+    from app.services.audit_trail import log_event
+    from app.services.organizations import create_organization
+
+    if not _for_this_instance(event):
+        return
+    pid, request_id = _uuid(event.org), _uuid(event.data.get("request"))
+    name = (event.data.get("name") or "").strip()[:255]
+    slug = (event.data.get("slug") or "").strip().lower()
+    if pid is None or request_id is None or not (name or slug):
+        log.error("tenant.provision mal formé (org %r, request %r) : ignoré", event.org, event.data.get("request"))
+        return
+    org = Organization.query.filter_by(platform_org_id=pid).first()
+    if org is None:
+        org, _ = create_organization(name or slug, slug=slug or None, platform_org_id=pid)   # commit inclus
+        log_event("parametres", f"Organisation créée à la demande de Nexus ({pid})", org_id=org.id)
+        log.info("organisation %s (id %s) créée pour l'organisation Nexus %s", org.slug, org.id, pid)
+    else:
+        log.info("organisation %s (id %s) déjà reliée à %s : réutilisée", org.slug, org.id, pid)
+    r = ext().client.platform.request("POST", f"/v1/provisioning-requests/{request_id}:complete",
+                                      json={"product_tenant_id": str(org.id)})
+    if r.status_code in (200, 201):
+        return
+    if r.status_code == 409:
+        # Nexus a refusé le lien (déjà relié autrement) et a marqué la demande en échec : pas de nouvel envoi
+        log.error("Nexus refuse le lien %s -> %s (409) : demande %s en échec", pid, org.id, request_id)
+        return
+    raise RuntimeError(f"provisioning-requests/{request_id}:complete -> {r.status_code}")
+
+
+def link_tenant(event):
+    """product_tenant.linked : Nexus a relié event.org à l'organisation locale event.product_tenant_id. Mêmes
+    règles que « flask kaizen link-org » sans --force ; ne lève jamais pour un cas métier (pas de renvoi en
+    boucle), le refus est journalisé."""
+    from app.models import Organization
+    from app.services.audit_trail import log_event
+
+    if not _for_this_instance(event):
+        return
+    pid = _uuid(event.org)
+    try:
+        org = db.session.get(Organization, int(event.product_tenant_id))
+    except (TypeError, ValueError):
+        org = None
+    if pid is None or org is None:
+        log.warning("product_tenant.linked : organisation locale %r inconnue (org %s), ignoré",
+                    event.product_tenant_id, event.org)
+        return
+    current = str(org.platform_org_id).lower() if org.platform_org_id else None
+    if current == pid:
+        return
+    if current is not None:
+        log.error("product_tenant.linked refusé : %s est déjà reliée à l'organisation Nexus %s (pas %s)",
+                  org.slug, current, pid)
+        return
+    other = Organization.query.filter(Organization.platform_org_id == pid, Organization.id != org.id).first()
+    if other is not None:
+        log.error("product_tenant.linked refusé : l'organisation Nexus %s est déjà reliée à %s", pid, other.slug)
+        return
+    org.platform_org_id = pid
+    db.session.commit()
+    log_event("parametres", f"Organisation reliée à Kaizen par Nexus (aucune -> {pid})", org_id=org.id)
+    log.info("organisation %s (id %s) reliée à l'organisation Nexus %s", org.slug, org.id, pid)
 
 
 def _sync_role(user, decision):
